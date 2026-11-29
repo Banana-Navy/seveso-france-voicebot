@@ -1,0 +1,252 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  type DisconnectionDetails,
+  useConversationControls,
+  useConversationStatus,
+} from "@elevenlabs/react";
+import { PUBLIC_AGENT_ID } from "@/config/public-agent";
+
+type VoicebotModalContextValue = { openVoicebot: () => void };
+
+const VoicebotModalContext = createContext<VoicebotModalContextValue | null>(null);
+
+function sessionErrorMessage(message: string) {
+  const permissionFailure = /microphone|permission|notallowed/i.test(message);
+  const friendly = permissionFailure
+    ? "Autorisez le microphone pour démarrer la conversation."
+    : "La connexion vocale a été interrompue. Réessayez dans un instant.";
+  return process.env.NODE_ENV === "development" ? `${friendly} (${message})` : friendly;
+}
+
+function describeDisconnect(details: DisconnectionDetails) {
+  return details.reason === "error" ? details.message : `Session terminée par ${details.reason}`;
+}
+
+function VoicebotDialog({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const endedRef = useRef(false);
+  const receivedReplyRef = useRef(false);
+  const { startSession, endSession, sendUserMessage } = useConversationControls();
+  const { status, message: remoteError } = useConversationStatus();
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState("");
+  const [question, setQuestion] = useState("");
+  const [hadConnected, setHadConnected] = useState(false);
+
+  const connected = status === "connected";
+  const connecting = status === "connecting";
+  const configured = Boolean(PUBLIC_AGENT_ID);
+  const displayedError = error || (remoteError ? sessionErrorMessage(remoteError) : "");
+
+  useEffect(() => {
+    dialogRef.current?.showModal();
+    window.requestAnimationFrame(() => closeRef.current?.focus());
+  }, []);
+
+  useEffect(() => () => {
+    if (endedRef.current) return;
+    endedRef.current = true;
+    endSession();
+  }, [endSession]);
+
+  const finish = useCallback(() => {
+    if (!endedRef.current) {
+      endedRef.current = true;
+      endSession();
+    }
+    onClose();
+  }, [endSession, onClose]);
+
+  async function start() {
+    if (!configured || !consent || connecting || connected) return;
+    setError("");
+    setHadConnected(false);
+    endedRef.current = false;
+    receivedReplyRef.current = false;
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Ce navigateur ne permet pas d’utiliser le microphone.");
+      return;
+    }
+
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+      await startSession({
+        agentId: PUBLIC_AGENT_ID,
+        connectionType: "websocket",
+        overrides: { agent: { language: "fr" } },
+        onConnect: () => {
+          setError("");
+          setHadConnected(true);
+        },
+        onMessage: ({ role }) => {
+          if (role === "agent") receivedReplyRef.current = true;
+        },
+        onDisconnect: (details) => {
+          if (endedRef.current) return;
+          if (details.reason === "error" || !receivedReplyRef.current) {
+            setError(sessionErrorMessage(describeDisconnect(details)));
+          }
+        },
+        onError: (message) => setError(sessionErrorMessage(message)),
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Connexion impossible";
+      setError(sessionErrorMessage(message));
+    }
+  }
+
+  function stop() {
+    if (!endedRef.current) {
+      endedRef.current = true;
+      endSession();
+    }
+  }
+
+  function sendText(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = question.trim();
+    if (!connected || !value) return;
+    sendUserMessage(value);
+    setQuestion("");
+  }
+
+  return (
+    <dialog
+      id="voicebot-dialog"
+      ref={dialogRef}
+      className="voice-modal"
+      aria-labelledby="voice-modal-title"
+      aria-describedby="voice-modal-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        finish();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) finish();
+      }}
+    >
+      <div className="voice-modal-panel">
+        <div className="voice-modal-topbar">
+          <div className="voice-modal-brand" aria-label="SEVESO France, voicebot de démonstration">
+            <strong>SEVESO</strong>
+            <span>FRANCE / VOICEBOT DÉMO</span>
+          </div>
+          <span className="voice-modal-language">FR</span>
+          <button ref={closeRef} className="voice-modal-close" type="button" aria-label="Fermer" onClick={finish}>
+            <span /><span />
+          </button>
+        </div>
+
+        <div className={`voice-modal-orb ${connected ? "is-live" : ""} ${connecting ? "is-connecting" : ""}`} aria-hidden="true">
+          <i />
+        </div>
+
+        <div className="voice-modal-heading">
+          <p className="eyebrow">Démonstration en français</p>
+          <h2 id="voice-modal-title">Une voix claire,<br />même dans l’urgence.</h2>
+          <p id="voice-modal-description">Décrivez une situation fictive ou posez une question sur les bons réflexes en cas d’accident industriel.</p>
+        </div>
+
+        <div className="voice-session-card">
+          <p className="voice-session-greeting">« Bonjour. Je suis le voicebot Seveso France. Comment puis-je vous guider ? »</p>
+          <p className="voice-session-status" aria-live="polite">
+            {connected ? "Micro actif — le voicebot vous écoute" : connecting ? "Connexion en cours…" : hadConnected ? "Conversation terminée" : "Prêt à démarrer"}
+          </p>
+
+          {!connected && !connecting ? (
+            <label className="voice-consent-row">
+              <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+              <span>J’accepte l’usage du microphone et la conservation de cet essai jusqu’à trente jours.</span>
+            </label>
+          ) : null}
+
+          {!connected ? (
+            <button className="voice-session-button" type="button" disabled={!configured || !consent || connecting} onClick={start}>
+              <span className="modal-mic" aria-hidden="true" />
+              {connecting ? "Connexion en cours…" : configured ? "Démarrer la conversation" : "Agent en cours de configuration"}
+            </button>
+          ) : (
+            <button className="voice-session-button is-stop" type="button" onClick={stop}>Terminer la conversation</button>
+          )}
+        </div>
+
+        <form className="voice-text-form" onSubmit={sendText}>
+          <label className="sr-only" htmlFor="voice-text-question">Question écrite</label>
+          <input
+            id="voice-text-question"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder="Ou écrivez votre question…"
+            disabled={!connected}
+            autoComplete="off"
+          />
+          <button type="submit" aria-label="Envoyer la question" disabled={!connected || !question.trim()}>→</button>
+        </form>
+
+        {displayedError ? <p className="voice-modal-error" role="alert">{displayedError}</p> : null}
+        <p className="voice-modal-disclaimer">Prototype d’information uniquement. Ne communiquez aucune donnée sensible. Danger immédiat : appelez le cent douze.</p>
+      </div>
+    </dialog>
+  );
+}
+
+export function VoicebotModalProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  const openVoicebot = useCallback(() => {
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(true);
+  }, []);
+
+  const closeVoicebot = useCallback(() => {
+    setOpen(false);
+    window.requestAnimationFrame(() => returnFocusRef.current?.focus());
+  }, []);
+
+  const value = useMemo(() => ({ openVoicebot }), [openVoicebot]);
+
+  return (
+    <VoicebotModalContext.Provider value={value}>
+      {children}
+      {open ? <VoicebotDialog onClose={closeVoicebot} /> : null}
+    </VoicebotModalContext.Provider>
+  );
+}
+
+type VoicebotTriggerProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">;
+
+export function VoicebotTrigger({ onClick, children, ...props }: VoicebotTriggerProps) {
+  const context = useContext(VoicebotModalContext);
+  if (!context) throw new Error("VoicebotTrigger must be rendered inside VoicebotModalProvider");
+
+  return (
+    <button
+      {...props}
+      type="button"
+      aria-haspopup="dialog"
+      aria-controls="voicebot-dialog"
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) context.openVoicebot();
+      }}
+    >
+      {children}
+    </button>
+  );
+}

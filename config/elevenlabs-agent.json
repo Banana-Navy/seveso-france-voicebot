@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "project": "SEVESO France Voicebot Demo",
+  "agent_name": "SEVESO France — Voicebot démo Banana Navy",
+  "status": "remote-created",
+  "api_base_url": "https://api.elevenlabs.io",
+  "agent_id": "agent_0201m8mmwqjeet6t2c4w3kycp6kt",
+  "knowledge_document_id": "Hu3LXItQxnf8Umhl9sQX",
+  "prompt_file": "agent/system-prompt.md",
+  "knowledge_file": "knowledge/base-connaissances-france.md",
+  "backup_output_directory": "remote-validation/elevenlabs-backups",
+  "knowledge_document_name": "SEVESO France — Consignes officielles contrôlées — 2026-11-29",
+  "language": "fr",
+  "voice": {
+    "id": "AfbuxQ9DVtS4azaxN1W7",
+    "name": "Léo — French Pro Voice Artist",
+    "locale": "fr-FR",
+    "profile": "voix masculine française, chaleureuse, claire et conversationnelle"
+  },
+  "model": "eleven_v4_turbo",
+  "realtime_model": "eleven_realtime_v1_mini",
+  "llm": "gpt-4.1-mini",
+  "tts_settings": {
+    "stability": 0.45,
+    "similarity_boost": 0.75,
+    "speed": 1,
+    "style": 0
+  },
+  "latency_sla": {
+    "metric": "convai_ttf_audio_since_silence",
+    "maximum_ms": 850,
+    "minimum_measured_turns": 6
+  },
+  "knowledge_mode": "rag",
+  "knowledge_verified_at": "2026-11-29",
+  "public_origins": [
+    "localhost",
+    "127.0.0.1",
+    "localhost:3000",
+    "127.0.0.1:3000",
+    "localhost:3001",
+    "127.0.0.1:3001",
+    "banana-navy.github.io"
+  ],
+  "privacy": {
+    "record_voice": true,
+    "retention_days": 30,
+    "delete_transcript_and_pii": true,
+    "delete_audio": false,
+    "zero_retention_mode": false
+  }
+}
