@@ -36,25 +36,21 @@ const scenarios = [
 
 const reflexes = [
   {
-    number: "01",
     title: "Entrez dans un bâtiment en dur",
     text: "Fermez portes et fenêtres. Coupez ventilation et climatisation. Éloignez-vous des vitrages.",
     spriteClass: "sprite-home",
   },
   {
-    number: "02",
     title: "Suivez les autorités",
     text: "Lisez entièrement FR-Alert et consultez votre préfecture, Radio France ou France Télévisions.",
     spriteClass: "sprite-shield",
   },
   {
-    number: "03",
     title: "N’évacuez pas spontanément",
     text: "Restez à l’abri. N’évacuez que sur ordre des autorités et selon leurs instructions.",
     spriteClass: "sprite-map",
   },
   {
-    number: "04",
     title: "Gardez les lignes libres",
     text: "N’appelez qu’en cas d’urgence réelle. En danger immédiat, composez le cent douze.",
     spriteClass: "sprite-phone",
@@ -122,7 +118,7 @@ export default function Home() {
         <div className="hero-grid shell">
           <div className="hero-copy">
             <p className="eyebrow with-line">Risques industriels /<br />communication de crise</p>
-            <h1 className="masked-title">
+            <h1 className="masked-title section-title">
               <TitleLines lines={[
                 { text: "Une voix" },
                 { text: "claire, même" },
@@ -151,8 +147,8 @@ export default function Home() {
 
       <section className="device-band" id="dispositif" data-reveal="device">
         <div className="device-copy">
-          <h2 className="masked-title">
-            <TitleLines lines={[{ text: "Informer" }, { text: "vite." }, { text: "Guider" }, { text: "juste." }]} />
+          <h2 className="masked-title section-title">
+            <TitleLines lines={[{ text: "Informer vite" }, { text: "Guider juste" }]} />
           </h2>
           <p>Des réponses claires.<br />Des consignes validées.<br />Un relais humain.</p>
         </div>
@@ -176,8 +172,8 @@ export default function Home() {
       <section className="scenarios-section shell" id="scenarios" data-reveal="scenarios">
         <div className="scenario-intro">
           <p className="eyebrow">Scénarios de démonstration</p>
-          <h2 className="masked-title">
-            <TitleLines lines={[{ text: "Testez" }, { text: "une situation" }, { text: "concrète." }]} />
+          <h2 className="masked-title section-title">
+            <TitleLines lines={[{ text: "Testez" }, { text: "une situation" }, { text: "concrète" }]} />
           </h2>
           <p>Choisissez un scénario et découvrez le dialogue.</p>
           <a className="button button-outline" href="#reflexes">Voir les bons réflexes <Arrow /></a>
@@ -205,14 +201,14 @@ export default function Home() {
         <div className="technology-image" role="img" aria-label="Architecture en béton avec lumière orange" />
         <div className="technology-copy">
           <p className="eyebrow">Le dispositif</p>
-          <h2 className="masked-title" id="technology-title">
-            <TitleLines lines={[{ text: "La technologie" }, { text: "au service" }, { text: "du lien.", muted: true }]} />
+          <h2 className="masked-title section-title" id="technology-title">
+            <TitleLines lines={[{ text: "La technologie" }, { text: "au service" }, { text: "du lien", muted: true }]} />
           </h2>
           <p>Un dispositif pensé pour compléter la communication des autorités et faciliter l’accès à l’information.</p>
         </div>
         <div className="technology-cta">
-          <h2 className="masked-title">
-            <TitleLines lines={[{ text: "Parlez." }, { text: "Nous vous" }, { text: "guidons." }]} />
+          <h2 className="masked-title section-title">
+            <TitleLines lines={[{ text: "Parlez" }, { text: "Nous vous" }, { text: "guidons" }]} />
           </h2>
           <VoicebotTrigger className="button button-outline-dark">
             <MicrophoneIcon /> Lancer la démo <Arrow />
@@ -225,18 +221,17 @@ export default function Home() {
           <div className="reflexes-heading">
             <div>
               <p className="eyebrow light">Consignes nationales de référence</p>
-              <h2 className="masked-title">
-                <TitleLines lines={[{ text: "Les bons réflexes," }, { text: "sans improviser.", muted: true }]} />
+              <h2 className="masked-title section-title">
+                <TitleLines lines={[{ text: "Les bons réflexes," }, { text: "sans improviser", muted: true }]} />
               </h2>
             </div>
             <p>Les consignes locales de FR-Alert, de la préfecture, du maire ou des secours priment toujours sur cette démonstration.</p>
           </div>
           <div className="reflexes-grid">
             {reflexes.map((reflex) => (
-              <article className="reflex-card" key={reflex.number}>
+              <article className="reflex-card" key={reflex.title}>
                 <div className="reflex-card-top">
-                  <span className={`icon-sprite icon-sprite-dark ${reflex.spriteClass}`} aria-hidden="true" />
-                  <span>{reflex.number}</span>
+                  <span className={`icon-sprite icon-sprite-light ${reflex.spriteClass}`} aria-hidden="true" />
                 </div>
                 <h3>{reflex.title}</h3>
                 <p>{reflex.text}</p>
@@ -263,8 +258,8 @@ export default function Home() {
       <section className="sources-section shell" id="sources" data-reveal="sources">
         <div className="sources-intro">
           <p className="eyebrow">Base de connaissances France</p>
-          <h2 className="masked-title">
-            <TitleLines lines={[{ text: "Des réponses ancrées" }, { text: "dans les sources officielles." }]} />
+          <h2 className="masked-title section-title">
+            <TitleLines lines={[{ text: "Des réponses ancrées" }, { text: "dans les sources officielles" }]} />
           </h2>
           <p>La base vocale est structurée pour la recherche sémantique, avec des réponses courtes adaptées à l’oral et des garde-fous explicites contre les informations non vérifiées.</p>
         </div>
@@ -287,7 +282,7 @@ export default function Home() {
       <section className="strike-section" data-reveal="strike">
         <div className="shell strike-grid">
           <div className="strike-copy">
-            <h2 className="masked-title">
+            <h2 className="masked-title section-title">
               <TitleLines lines={[{ text: "STRIKE IT" }, { text: "2026" }]} />
             </h2>
             <p className="strike-lead">Le projet Voice Bot de Banana Navy a été sélectionné pour le programme STRIKE IT 2026 de la Défense belge et bénéficie du soutien de la Cyber Defence Factory / Cyber Command. Il progresse du prototype vers une capacité opérationnelle.</p>
@@ -310,8 +305,8 @@ export default function Home() {
 
       <section className="final-cta" data-reveal="final-cta">
         <div className="shell final-cta-grid">
-          <h2 className="masked-title">
-            <TitleLines lines={[{ text: "Une question." }, { text: "Une voix." }, { text: "La bonne direction." }]} />
+          <h2 className="masked-title section-title">
+            <TitleLines lines={[{ text: "Une question" }, { text: "Une voix" }, { text: "La bonne direction" }]} />
           </h2>
           <div>
             <p>Une conversation reste le meilleur test. Posez une question simple, écoutez la réponse, puis mettez le prototype à l’épreuve.</p>
@@ -327,7 +322,7 @@ export default function Home() {
           <div className="footer-brand">
             <img src={asset("/brand/banana-navy-logo.png")} alt="Banana Navy" width="400" height="238" loading="lazy" />
             <div>
-              <h2 className="masked-title">
+              <h2 className="masked-title section-title">
                 <TitleLines lines={[{ text: "VOICE AGENTS" }, { text: "& AGENTIC" }, { text: "SYSTEMS" }]} />
               </h2>
               <p>Nous concevons des agents vocaux sécurisés et des systèmes agentiques fiables, intégrés aux opérations et maintenus dans le temps.</p>
