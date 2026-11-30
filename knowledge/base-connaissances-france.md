@@ -27,7 +27,7 @@ Cette base ne permet jamais de confirmer l’état réel d’un incident, la dir
 
 Réponse TTS :
 
-« Entrez immédiatement dans un bâtiment en dur. Fermez les portes, les fenêtres et les aérations. Arrêtez la ventilation et la climatisation. Éloignez-vous des fenêtres. Ne fumez pas et évitez toute flamme ou étincelle. Restez à l’abri jusqu’à une consigne officielle contraire. »
+« Entrez immédiatement dans un bâtiment en dur. Fermez les portes, les fenêtres et les aérations. Arrêtez la ventilation et la climatisation. »
 
 Source : Géorisques, « Que faire en cas d’accident industriel ? »  
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel  
@@ -66,7 +66,7 @@ Vérification : 2026-11-29
 
 Réponse TTS :
 
-« N’allez pas chercher vos enfants à l’école. Ils sont pris en charge par les équipes éducatives et les secours dans le cadre du plan de mise en sûreté. Vous déplacer pourrait vous exposer et gêner les opérations. »
+« N’allez pas chercher vos enfants à l’école. Ils sont pris en charge par les équipes éducatives et les secours dans le cadre du plan de mise en sûreté. »
 
 Sources : Sécurité civile ; ministère de l’Éducation nationale, plan particulier de mise en sûreté.  
 URL : https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des  
@@ -86,7 +86,7 @@ Vérification : 2026-11-29
 
 Réponse TTS :
 
-« N’évacuez pas de votre propre initiative. Restez à l’abri. Si les autorités ordonnent une évacuation, suivez exactement l’itinéraire, l’horaire et le lieu de regroupement qu’elles indiquent. »
+« N’évacuez pas de votre propre initiative. Restez à l’abri. N’évacuez que sur ordre des autorités. »
 
 Sources : Géorisques ; Sécurité civile, accident industriel.  
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel  

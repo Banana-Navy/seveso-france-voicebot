@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAgentPayload, loadProject } from "../scripts/lib/elevenlabs-agent.mjs";
+import {
+  buildAgentPayload,
+  loadProject,
+  verifyAgentSnapshot,
+} from "../scripts/lib/elevenlabs-agent.mjs";
 
 const project = await loadProject();
 const payload = buildAgentPayload(project, { knowledgeDocumentId: "KnowledgeDocExample123" });
@@ -10,8 +14,22 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(payload.conversation_config.agent.language, "fr");
   assert.equal(payload.conversation_config.realtime_model, "eleven_realtime_v1_mini");
   assert.equal(payload.conversation_config.tts.model_id, "eleven_v4_turbo");
-  assert.equal(payload.conversation_config.turn.turn_eagerness, "eager");
-  assert.equal(payload.conversation_config.turn.speculative_turn, true);
+  assert.equal(payload.conversation_config.turn.turn_eagerness, "normal");
+  assert.equal(payload.conversation_config.turn.speculative_turn, false);
+  assert.deepEqual(payload.conversation_config.turn.interruption_ignore_terms, ["euh", "hum", "hmm"]);
+  assert.deepEqual(payload.conversation_config.turn.interruption_ignore_term_languages, ["fr"]);
+  assert.equal(payload.conversation_config.turn.merge_with_default_ignore_terms, true);
+  assert.equal(payload.conversation_config.turn.transcribe_on_disabled_interruptions, true);
+  assert.equal(payload.conversation_config.vad.background_voice_detection, true);
+  assert.equal(payload.conversation_config.agent.disable_first_message_interruptions, true);
+  assert.equal(payload.conversation_config.tts.stability, 0.68);
+  assert.equal(Object.hasOwn(payload.conversation_config.tts, "speed"), false);
+  assert.equal(prompt.built_in_tools.skip_turn.type, "system");
+  assert.equal(prompt.built_in_tools.skip_turn.params.system_tool_type, "skip_turn");
+  assert.match(prompt.built_in_tools.skip_turn.description, /ponctuation comme « \.\.\. »/u);
+  assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_correction"));
+  assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_complete"));
+  assert.ok(payload.conversation_config.conversation.client_events.includes("vad_score"));
   assert.equal(prompt.temperature, 0);
   assert.equal(prompt.max_tokens, 110);
   assert.equal(payload.platform_settings.auth.enable_auth, false);
@@ -50,4 +68,67 @@ test("French safety base contains mandatory official-source guardrails", () => {
   assert.match(project.prompt, /Arrêtez la ventilation et la climatisation/);
   assert.match(project.prompt, /N’évacuez que sur ordre des autorités/);
   assert.match(project.prompt, /Je ne peux pas confirmer la situation en temps réel/);
+});
+
+test("remote verification rejects drift on voice stability and noise controls", () => {
+  const remote = structuredClone(payload);
+  remote.conversation_config.turn.soft_timeout_config = {
+    ...remote.conversation_config.turn.soft_timeout_config,
+    message: "Hhmmmm...yeah.",
+    additional_soft_timeout_messages: [],
+    use_llm_generated_message: false,
+    randomize_fillers: false,
+    max_soft_timeouts_per_generation: 1,
+    pause_after_filler: false,
+    llm_generated_message_prompt_override: null,
+    disable_until_first_user_message: false,
+  };
+  assert.equal(verifyAgentSnapshot(remote, payload), true);
+
+  const noisy = structuredClone(remote);
+  noisy.conversation_config.vad.background_voice_detection = false;
+  assert.throws(() => verifyAgentSnapshot(noisy, payload), /remote_background_voice_detection_mismatch/);
+
+  const interruptibleOpening = structuredClone(remote);
+  interruptibleOpening.conversation_config.agent.disable_first_message_interruptions = false;
+  assert.throws(
+    () => verifyAgentSnapshot(interruptibleOpening, payload),
+    /remote_first_message_interruptions_disabled_mismatch/,
+  );
+
+  const unstableVoice = structuredClone(remote);
+  unstableVoice.conversation_config.tts.stability = 0.2;
+  assert.throws(() => verifyAgentSnapshot(unstableVoice, payload), /remote_tts_stability_mismatch/);
+
+  const impatientTurn = structuredClone(remote);
+  impatientTurn.conversation_config.turn.soft_timeout_config.timeout_seconds = 3;
+  assert.throws(
+    () => verifyAgentSnapshot(impatientTurn, payload),
+    /remote_soft_timeout_seconds_mismatch/,
+  );
+
+  const missingVadTelemetry = structuredClone(remote);
+  missingVadTelemetry.conversation_config.conversation.client_events =
+    missingVadTelemetry.conversation_config.conversation.client_events.filter(
+      (event) => event !== "vad_score",
+    );
+  assert.throws(
+    () => verifyAgentSnapshot(missingVadTelemetry, payload),
+    /remote_client_events_mismatch/,
+  );
+
+  const vagueSkipTurn = structuredClone(remote);
+  vagueSkipTurn.conversation_config.agent.prompt.built_in_tools.skip_turn.description =
+    "Rester silencieux.";
+  assert.throws(
+    () => verifyAgentSnapshot(vagueSkipTurn, payload),
+    /remote_skip_turn_description_mismatch/,
+  );
+
+  const wrongOutputFormat = structuredClone(remote);
+  wrongOutputFormat.conversation_config.tts.agent_output_audio_format = "pcm_24000";
+  assert.throws(
+    () => verifyAgentSnapshot(wrongOutputFormat, payload),
+    /remote_tts_output_format_mismatch/,
+  );
 });

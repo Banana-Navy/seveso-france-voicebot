@@ -21,9 +21,8 @@
   "realtime_model": "eleven_realtime_v1_mini",
   "llm": "gpt-4.1-mini",
   "tts_settings": {
-    "stability": 0.45,
+    "stability": 0.68,
     "similarity_boost": 0.75,
-    "speed": 1,
     "style": 0
   },
   "latency_sla": {
