@@ -161,23 +161,23 @@ export default function Home() {
       </section>
 
       <section className="device-band" id="dispositif" data-reveal="device">
-        <div className="device-copy">
+        <div className="device-copy" data-reveal-item>
           <h2 className="masked-title section-title">
             <TitleLines lines={[{ text: "Informer vite" }, { text: "Guider juste" }]} />
           </h2>
           <p>Des réponses claires.<br />Des consignes validées.<br />Un relais humain.</p>
         </div>
-        <div className="device-image" role="img" aria-label="Site industriel avec canalisations et cuves" />
+        <div className="device-image" role="img" aria-label="Site industriel avec canalisations et cuves" data-reveal-item />
         <div className="device-features">
-          <div>
+          <div data-reveal-item>
             <strong>Informer</strong>
             <p>Une information fiable<br />et compréhensible.</p>
           </div>
-          <div>
+          <div data-reveal-item>
             <strong>Orienter</strong>
             <p>Des consignes simples<br />et adaptées à la situation.</p>
           </div>
-          <div>
+          <div data-reveal-item>
             <strong>Relayer</strong>
             <p>Une mise en relation<br />si nécessaire.</p>
           </div>
@@ -185,13 +185,15 @@ export default function Home() {
       </section>
 
       <section className="scenarios-section shell" id="scenarios" data-reveal="scenarios">
-        <div className="scenario-intro">
+        <div className="scenario-intro" data-reveal-item>
           <p className="eyebrow">Scénarios de démonstration</p>
           <h2 className="masked-title section-title">
             <TitleLines lines={[{ text: "Testez" }, { text: "une situation" }, { text: "concrète" }]} />
           </h2>
           <p>Choisissez un scénario et découvrez le dialogue.</p>
-          <a className="button button-outline" href="#reflexes">Voir les bons réflexes</a>
+          <VoicebotTrigger className="button button-outline">
+            <MicrophoneIcon /> Tester le voicebot
+          </VoicebotTrigger>
         </div>
 
         <div className="scenario-grid">
@@ -212,15 +214,15 @@ export default function Home() {
       </section>
 
       <section className="technology-band" aria-labelledby="technology-title" data-reveal="technology">
-        <div className="technology-image" role="img" aria-label="Architecture en béton avec lumière orange" />
-        <div className="technology-copy">
+        <div className="technology-image" role="img" aria-label="Architecture en béton avec lumière orange" data-reveal-item />
+        <div className="technology-copy" data-reveal-item>
           <p className="eyebrow">Le dispositif</p>
           <h2 className="masked-title section-title" id="technology-title" aria-label="La technologie au service du lien">
             <TitleLines lines={[{ text: "La technologie" }, { text: "au service du lien", muted: true }]} />
           </h2>
           <p>Un dispositif pensé pour compléter la communication des autorités et faciliter l’accès à l’information.</p>
         </div>
-        <div className="technology-cta">
+        <div className="technology-cta" data-reveal-item>
           <h2 className="masked-title section-title">
             <TitleLines lines={[{ text: "Parlez" }, { text: "Nous vous" }, { text: "guidons" }]} />
           </h2>
@@ -232,7 +234,7 @@ export default function Home() {
 
       <section className="reflexes-section" id="reflexes" data-reveal="reflexes">
         <div className="shell">
-          <div className="reflexes-heading">
+          <div className="reflexes-heading" data-reveal-item>
             <div>
               <p className="eyebrow light">Consignes nationales de référence</p>
               <h2 className="masked-title section-title">
@@ -252,7 +254,7 @@ export default function Home() {
               </article>
             ))}
           </div>
-          <div className="alert-signals">
+          <div className="alert-signals" data-reveal-item>
             <div>
               <span>Signal d’alerte</span>
               <strong>3 × 1 min 41 s</strong>
@@ -270,7 +272,7 @@ export default function Home() {
       </section>
 
       <section className="sources-section shell" id="sources" data-reveal="sources">
-        <div className="sources-intro">
+        <div className="sources-intro" data-reveal-item>
           <p className="eyebrow">Base de connaissances France</p>
           <h2 className="masked-title section-title">
             <TitleLines lines={[{ text: "Des réponses ancrées" }, { text: "dans les sources officielles" }]} />
@@ -295,7 +297,7 @@ export default function Home() {
 
       <section className="strike-section" data-reveal="strike">
         <div className="shell strike-grid">
-          <div className="strike-copy">
+          <div className="strike-copy" data-reveal-item>
             <h2 className="masked-title section-title">
               <TitleLines lines={[{ text: "STRIKE IT" }, { text: "2026" }]} />
             </h2>
@@ -304,7 +306,7 @@ export default function Home() {
             <p className="strike-compliance">CONÇU EN TENANT COMPTE DES EXIGENCES EUROPÉENNES APPLICABLES : RGPD POUR LES DONNÉES PERSONNELLES, AI ACT POUR LA TRANSPARENCE, LE RISQUE ET LA SUPERVISION HUMAINE, DORA POUR LA RÉSILIENCE OPÉRATIONNELLE NUMÉRIQUE ET NIS 2 POUR LA CYBERSÉCURITÉ.</p>
           </div>
 
-          <div className="strike-logos-card">
+          <div className="strike-logos-card" data-reveal-item>
             <p>BANANA NAVY PROJECT ONLY</p>
             <div>
               <img src={asset("/brand/badge-defence.png")} alt="Belgian Defence" width="220" height="142" loading="lazy" />
@@ -314,15 +316,15 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <div className="strike-disclaimer shell">Cette sélection concerne uniquement le projet Banana Navy. La présente démonstration Seveso France n’est ni un service officiel, ni un service d’urgence, ni l’expression d’un partenariat avec une autorité française.</div>
+        <div className="strike-disclaimer shell" data-reveal-item>Cette sélection concerne uniquement le projet Banana Navy. La présente démonstration Seveso France n’est ni un service officiel, ni un service d’urgence, ni l’expression d’un partenariat avec une autorité française.</div>
       </section>
 
       <section className="final-cta" data-reveal="final-cta">
         <div className="shell final-cta-grid">
-          <h2 className="masked-title section-title">
+          <h2 className="masked-title section-title" data-reveal-item>
             <TitleLines lines={[{ text: "Une question" }, { text: "Une voix" }, { text: "La bonne direction" }]} />
           </h2>
-          <div>
+          <div data-reveal-item>
             <p>Une conversation reste le meilleur test. Posez une question simple, écoutez la réponse, puis mettez le prototype à l’épreuve.</p>
             <VoicebotTrigger className="button button-white">
               <MicrophoneIcon /> Tester le voicebot
@@ -333,8 +335,16 @@ export default function Home() {
 
       <footer className="site-footer" data-reveal="footer">
         <div className="shell footer-grid">
-          <div className="footer-brand">
-            <img src={asset("/brand/banana-navy-logo.png")} alt="Banana Navy" width="400" height="238" loading="lazy" />
+          <div className="footer-brand" data-reveal-item>
+            <a
+              className="footer-logo-link"
+              href="https://banana-navy.ai/fr/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Visiter le site officiel de Banana Navy"
+            >
+              <img src={asset("/brand/banana-navy-logo.png")} alt="Banana Navy" width="400" height="238" loading="lazy" />
+            </a>
             <div>
               <h2 className="masked-title section-title">
                 <TitleLines lines={[{ text: "VOICE AGENTS" }, { text: "& AGENTIC" }, { text: "SYSTEMS" }]} />
@@ -342,7 +352,7 @@ export default function Home() {
               <p>Nous concevons des agents vocaux sécurisés et des systèmes agentiques fiables, intégrés aux opérations et maintenus dans le temps.</p>
             </div>
           </div>
-          <div className="footer-commitments">
+          <div className="footer-commitments" data-reveal-item>
             <p className="footer-label">ENGAGEMENTS</p>
             <ol>
               <li><span>01</span>Français</li>
@@ -351,21 +361,21 @@ export default function Home() {
               <li><span>04</span>Relais humain prévu par conception</li>
             </ol>
           </div>
-          <div className="footer-explore">
+          <div className="footer-explore" data-reveal-item>
             <p className="footer-label">EXPLORER</p>
             <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Banana Navy</a>
             <a href="#sources">Sources officielles</a>
             <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Confidentialité</a>
             <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Mentions légales</a>
           </div>
-          <address className="footer-contact">
+          <address className="footer-contact" data-reveal-item>
             <p className="footer-label">LET&apos;S TALK</p>
             <strong>Marc-Antoine</strong>
             <a href="tel:+32495277044">+32 495 27 70 44</a>
             <a href="mailto:marc@banana-navy.com">marc@banana-navy.com</a>
           </address>
         </div>
-        <div className="shell footer-bottom">
+        <div className="shell footer-bottom" data-reveal-item>
           <span>© 2026 Banana Navy</span>
           <span>Prototype de démonstration. Ne remplace pas les services d’urgence.</span>
           <span>Urgence réelle : <strong>112</strong></span>

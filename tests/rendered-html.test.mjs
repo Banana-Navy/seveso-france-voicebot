@@ -30,12 +30,13 @@ test("server-renders the complete French SEVESO landing page", async () => {
 });
 
 test("keeps supplied imagery, responsive styles and French official sources wired", async () => {
-  const [page, css, layout, packageJson, scrollReveal] = await Promise.all([
+  const [page, css, layout, packageJson, scrollReveal, voicebotModal] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../components/scroll-reveal.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/voicebot-modal.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(page, /hero-industrial-horns\.webp/);
   assert.match(page, /icons-light\.webp|icon-sprite-light/);
@@ -44,10 +45,31 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(page, /securite-civile\.interieur\.gouv\.fr/);
   assert.match(page, /service-public\.gouv\.fr/);
   assert.match(page, /scenario-card-title/);
-  assert.match(page, /href="#reflexes">Voir les bons réflexes<\/a>/);
+  assert.match(page, /scenario-intro[\s\S]*VoicebotTrigger[\s\S]*Tester le voicebot/);
+  assert.doesNotMatch(page, /Voir les bons réflexes/);
   assert.doesNotMatch(page, /circle-arrow|Tester le scénario/);
+  assert.match(page, /footer-logo-link[\s\S]*href="https:\/\/banana-navy\.ai\/fr\/"/);
+  assert.match(page, /aria-label="Visiter le site officiel de Banana Navy"/);
   assert.match(page, /La technologie[\s\S]*au service du lien/);
   assert.doesNotMatch(page, /Démonstration · scénario fictif/);
+  const revealKeys = [...page.matchAll(/data-reveal="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(revealKeys, [
+    "hero",
+    "device",
+    "scenarios",
+    "technology",
+    "reflexes",
+    "sources",
+    "strike",
+    "final-cta",
+    "footer",
+  ]);
+  assert.match(page, /technology-copy" data-reveal-item/);
+  assert.match(page, /technology-image"[^>]*data-reveal-item/);
+  assert.match(page, /technology-cta" data-reveal-item/);
+  assert.match(page, /alert-signals" data-reveal-item/);
+  assert.match(page, /strike-logos-card" data-reveal-item/);
+  assert.match(page, /footer-bottom" data-reveal-item/);
   assert.match(css, /--page-gutter:[^;]*2rem/);
   assert.match(css, /--section-heading-size/);
   assert.match(css, /@media \(max-width: 680px\)/);
@@ -56,8 +78,30 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(css, /\.technology-cta\s*\{\s*order:\s*3;/);
   assert.match(css, /reveal-ready\.reveal-mobile/);
   assert.match(css, /prefers-reduced-motion/);
+  const choreographyStart = css.indexOf("/* Mobile scroll choreography");
+  const reducedMotionStart = css.indexOf("@media (prefers-reduced-motion: reduce)", choreographyStart);
+  assert.ok(choreographyStart >= 0 && reducedMotionStart > choreographyStart);
+  const mobileChoreography = css.slice(choreographyStart, reducedMotionStart);
+  for (const key of revealKeys) assert.match(mobileChoreography, new RegExp(`data-reveal="${key}"`));
+  assert.match(mobileChoreography, /translate3d\(-24px/);
+  assert.match(mobileChoreography, /translate3d\(24px/);
+  assert.match(mobileChoreography, /scale\(1\.03\)/);
+  assert.match(mobileChoreography, /rotate\(-0\.6deg\)/);
+  assert.match(mobileChoreography, /skewX\(-2deg\)/);
+  assert.match(mobileChoreography, /\[data-reveal="hero"\] \.urgency-word\s*\{\s*animation: urgency-flicker 520ms steps\(1, end\) 460ms both;/);
+  assert.doesNotMatch(mobileChoreography, /\[data-reveal="hero"\]\.is-visible \.urgency-word/);
   assert.match(scrollReveal, /\[data-reveal-item\]/);
   assert.match(scrollReveal, /IntersectionObserver/);
+  assert.match(scrollReveal, /revealEverything/);
+  assert.match(scrollReveal, /motionPreference\.matches \|\| !\("IntersectionObserver" in window\)/);
+  assert.match(scrollReveal, /motionPreference\.addEventListener\("change", startReveal\)/);
+  assert.match(scrollReveal, /mobileViewport\.addEventListener\("change", startReveal\)/);
+  assert.match(scrollReveal, /observer\?\.disconnect\(\)/);
+  assert.match(voicebotModal, /const startingRef = useRef\(false\)/);
+  assert.match(voicebotModal, /const \[startPending, setStartPending\] = useState\(false\)/);
+  assert.match(voicebotModal, /if \(!configured \|\| !consent \|\| connecting \|\| connected \|\| startingRef\.current\) return/);
+  assert.match(voicebotModal, /await startSession\(\{/);
+  assert.doesNotMatch(voicebotModal, /connectionType:\s*["']websocket["']/);
   assert.match(layout, /<html lang="fr">/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });

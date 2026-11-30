@@ -45,6 +45,7 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const endedRef = useRef(false);
+  const startingRef = useRef(false);
   const receivedReplyRef = useRef(false);
   const { startSession, endSession, sendUserMessage } = useConversationControls();
   const { status, message: remoteError } = useConversationStatus();
@@ -52,9 +53,10 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [question, setQuestion] = useState("");
   const [hadConnected, setHadConnected] = useState(false);
+  const [startPending, setStartPending] = useState(false);
 
   const connected = status === "connected";
-  const connecting = status === "connecting";
+  const connecting = status === "connecting" || startPending;
   const configured = Boolean(PUBLIC_AGENT_ID);
   const displayedError = error || (remoteError ? sessionErrorMessage(remoteError) : "");
 
@@ -77,24 +79,28 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     onClose();
   }, [endSession, onClose]);
 
-  function start() {
-    if (!configured || !consent || connecting || connected) return;
+  async function start() {
+    if (!configured || !consent || connecting || connected || startingRef.current) return;
+    startingRef.current = true;
+    setStartPending(true);
     setError("");
     setHadConnected(false);
     endedRef.current = false;
     receivedReplyRef.current = false;
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      startingRef.current = false;
+      setStartPending(false);
       setError("Le microphone nécessite un navigateur compatible et une connexion sécurisée.");
       return;
     }
 
     try {
-      startSession({
+      await startSession({
         agentId: PUBLIC_AGENT_ID,
-        connectionType: "websocket",
         overrides: { agent: { language: "fr" } },
         onConnect: () => {
+          setStartPending(false);
           setError("");
           setHadConnected(true);
         },
@@ -102,20 +108,30 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
           if (role === "agent") receivedReplyRef.current = true;
         },
         onDisconnect: (details) => {
+          startingRef.current = false;
+          setStartPending(false);
           if (endedRef.current) return;
           if (details.reason === "error" || !receivedReplyRef.current) {
             setError(sessionErrorMessage(describeDisconnect(details)));
           }
         },
-        onError: (message) => setError(sessionErrorMessage(message)),
+        onError: (message) => {
+          startingRef.current = false;
+          setStartPending(false);
+          setError(sessionErrorMessage(message));
+        },
       });
     } catch (cause) {
+      startingRef.current = false;
+      setStartPending(false);
       const message = cause instanceof Error ? cause.message : "Connexion impossible";
       setError(sessionErrorMessage(message));
     }
   }
 
   function stop() {
+    startingRef.current = false;
+    setStartPending(false);
     if (!endedRef.current) {
       endedRef.current = true;
       endSession();
@@ -168,7 +184,7 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="voice-session-card">
-          <p className="voice-session-greeting">« Bonjour. Je suis le voicebot Seveso France. Comment puis-je vous guider ? »</p>
+          <p className="voice-session-greeting">« Bonjour. Vous êtes avec le voicebot Seveso France. Décrivez-moi brièvement la situation. »</p>
           <p className="voice-session-status" aria-live="polite">
             {connected ? "Micro actif — le voicebot vous écoute" : connecting ? "Connexion en cours…" : hadConnected ? "Conversation terminée" : "Prêt à démarrer"}
           </p>
