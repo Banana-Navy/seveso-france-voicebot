@@ -191,7 +191,7 @@ export default function Home() {
             <TitleLines lines={[{ text: "Testez" }, { text: "une situation" }, { text: "concrète" }]} />
           </h2>
           <p>Choisissez un scénario et découvrez le dialogue.</p>
-          <a className="button button-outline" href="#reflexes">Voir les bons réflexes <Arrow /></a>
+          <a className="button button-outline" href="#reflexes">Voir les bons réflexes</a>
         </div>
 
         <div className="scenario-grid">
@@ -205,9 +205,6 @@ export default function Home() {
                   <h3>{scenario.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h3>
                 </div>
                 <p>{scenario.text}</p>
-                <VoicebotTrigger className="circle-arrow" aria-label={`Tester le scénario ${scenario.title.replace("\n", " ")}`}>
-                  <Arrow />
-                </VoicebotTrigger>
               </div>
             </article>
           ))}

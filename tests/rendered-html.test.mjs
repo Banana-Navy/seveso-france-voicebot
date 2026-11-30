@@ -44,6 +44,8 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(page, /securite-civile\.interieur\.gouv\.fr/);
   assert.match(page, /service-public\.gouv\.fr/);
   assert.match(page, /scenario-card-title/);
+  assert.match(page, /href="#reflexes">Voir les bons réflexes<\/a>/);
+  assert.doesNotMatch(page, /circle-arrow|Tester le scénario/);
   assert.match(page, /La technologie[\s\S]*au service du lien/);
   assert.doesNotMatch(page, /Démonstration · scénario fictif/);
   assert.match(css, /--page-gutter:[^;]*2rem/);
