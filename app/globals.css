@@ -395,6 +395,10 @@ main {
   color: #76787b;
 }
 
+.urgency-word {
+  display: inline-block;
+}
+
 .hero-intro {
   max-width: 390px;
   margin: 0;
@@ -415,9 +419,11 @@ main {
   gap: 12px;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--signal-orange);
   cursor: pointer;
   font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.055em;
   line-height: 1.15;
   text-align: left;
 }
@@ -1603,6 +1609,26 @@ main {
   to { opacity: 0; transform: scale(1.28); }
 }
 
+@keyframes urgency-flicker {
+  0%, 14%, 30% {
+    color: #76787b;
+    opacity: 1;
+    text-shadow: none;
+  }
+
+  18%, 36% {
+    color: #bd6a42;
+    opacity: 0.78;
+    text-shadow: 0 0 12px rgba(255, 76, 0, 0.12);
+  }
+
+  48%, 100% {
+    color: var(--signal-orange);
+    opacity: 1;
+    text-shadow: 0 0 16px rgba(255, 76, 0, 0.16);
+  }
+}
+
 /* Section reveals — one shared title language, one movement per section */
 
 .reveal-ready [data-reveal] :is(h1, h2, h3):not(.masked-title) {
@@ -1671,6 +1697,10 @@ main {
 .reveal-ready [data-reveal="hero"].is-visible .hero-visual {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+}
+
+.reveal-ready [data-reveal="hero"].is-visible .urgency-word {
+  animation: urgency-flicker 820ms steps(1, end) 1.25s both;
 }
 
 .reveal-ready [data-reveal="device"] .device-copy,

@@ -119,20 +119,17 @@ export default function Home() {
           <div className="hero-copy">
             <p className="eyebrow with-line">Risques industriels /<br />communication de crise</p>
             <h1 className="masked-title section-title">
-              <TitleLines lines={[
-                { text: "Une voix" },
-                { text: "claire, même" },
-                { text: "dans l’urgence", muted: true },
-              ]} />
+              <span className="title-line"><span>Une voix</span></span>
+              <span className="title-line"><span>claire, même</span></span>
+              <span className="title-line muted">
+                <span>dans l’<span className="urgency-word">urgence</span></span>
+              </span>
             </h1>
             <p className="hero-intro">Un assistant vocal pour informer, guider et rassurer face aux risques industriels.</p>
             <div className="hero-buttons">
-              <VoicebotTrigger className="button button-dark">
-                <MicrophoneIcon /> Tester le voicebot <Arrow />
-              </VoicebotTrigger>
-              <VoicebotTrigger className="listen-button" aria-label="Écouter un exemple avec le voicebot">
+              <VoicebotTrigger className="listen-button" aria-label="Tester le voicebot">
                 <span className="play-button" aria-hidden="true">▶</span>
-                <span>Écouter<br />un exemple</span>
+                <span>TESTER LE VOICEBOT</span>
               </VoicebotTrigger>
             </div>
             <p className="demo-label">Démonstration · scénario fictif</p>
