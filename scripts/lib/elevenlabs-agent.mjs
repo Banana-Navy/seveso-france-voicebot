@@ -272,6 +272,14 @@ export function remoteId(value, label) {
 export function verifyAgentSnapshot(remote, expected) {
   const actual = remote?.conversation_config;
   if (!actual) throw new Error("remote_conversation_config_missing");
+  const actualAllowlist = (remote.platform_settings?.auth?.allowlist ?? [])
+    .map((entry) => entry?.hostname)
+    .filter((hostname) => typeof hostname === "string")
+    .sort();
+  const expectedAllowlist = (expected.platform_settings?.auth?.allowlist ?? [])
+    .map((entry) => entry?.hostname)
+    .filter((hostname) => typeof hostname === "string")
+    .sort();
   const checks = [
     [remote.name, expected.name, "name"],
     [actual.realtime_model, expected.conversation_config.realtime_model, "realtime_model"],
@@ -285,6 +293,8 @@ export function verifyAgentSnapshot(remote, expected) {
     [actual.agent?.prompt?.knowledge_base?.[0]?.id, expected.conversation_config.agent.prompt.knowledge_base[0].id, "knowledge_id"],
     [actual.agent?.prompt?.knowledge_base?.[0]?.usage_mode, "auto", "knowledge_usage_mode"],
     [remote.platform_settings?.auth?.enable_auth, false, "auth_disabled"],
+    [remote.platform_settings?.auth?.require_origin_header, true, "origin_header_required"],
+    [actualAllowlist, expectedAllowlist, "auth_allowlist"],
   ];
   for (const [actualValue, expectedValue, label] of checks) {
     if (JSON.stringify(actualValue) !== JSON.stringify(expectedValue)) throw new Error(`remote_${label}_mismatch`);

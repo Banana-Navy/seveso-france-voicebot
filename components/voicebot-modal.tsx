@@ -25,9 +25,15 @@ const VoicebotModalContext = createContext<VoicebotModalContextValue | null>(nul
 
 function sessionErrorMessage(message: string) {
   const permissionFailure = /microphone|permission|notallowed/i.test(message);
+  const originFailure = /origin|domain.*not authorized|access denied|allowlist|403|unauthor/i.test(message);
+  const capacityFailure = /429|limit|concurr|quota/i.test(message);
   const friendly = permissionFailure
     ? "Autorisez le microphone pour démarrer la conversation."
-    : "La connexion vocale a été interrompue. Réessayez dans un instant.";
+    : originFailure
+      ? "Ce site n’est pas encore autorisé à se connecter au voicebot."
+      : capacityFailure
+        ? "Le voicebot est momentanément occupé. Réessayez dans un instant."
+        : "La connexion vocale a été interrompue. Réessayez dans un instant.";
   return process.env.NODE_ENV === "development" ? `${friendly} (${message})` : friendly;
 }
 
@@ -71,21 +77,20 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     onClose();
   }, [endSession, onClose]);
 
-  async function start() {
+  function start() {
     if (!configured || !consent || connecting || connected) return;
     setError("");
     setHadConnected(false);
     endedRef.current = false;
     receivedReplyRef.current = false;
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Ce navigateur ne permet pas d’utiliser le microphone.");
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError("Le microphone nécessite un navigateur compatible et une connexion sécurisée.");
       return;
     }
 
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
-      await startSession({
+      startSession({
         agentId: PUBLIC_AGENT_ID,
         connectionType: "websocket",
         overrides: { agent: { language: "fr" } },

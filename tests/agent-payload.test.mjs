@@ -15,6 +15,13 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(prompt.temperature, 0);
   assert.equal(prompt.max_tokens, 110);
   assert.equal(payload.platform_settings.auth.enable_auth, false);
+  assert.equal(payload.platform_settings.auth.require_origin_header, true);
+  assert.deepEqual(
+    payload.platform_settings.auth.allowlist.map(({ hostname }) => hostname),
+    project.config.public_origins,
+  );
+  assert.ok(project.config.public_origins.includes("aivansoul.github.io"));
+  assert.ok(project.config.public_origins.includes("banana-navy.github.io"));
   assert.equal(project.config.latency_sla.maximum_ms, 850);
 });
 
