@@ -49,6 +49,9 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(css, /--page-gutter:[^;]*2rem/);
   assert.match(css, /--section-heading-size/);
   assert.match(css, /@media \(max-width: 680px\)/);
+  assert.match(css, /\.technology-copy\s*\{\s*order:\s*1;/);
+  assert.match(css, /\.technology-image\s*\{\s*order:\s*2;/);
+  assert.match(css, /\.technology-cta\s*\{\s*order:\s*3;/);
   assert.match(css, /reveal-ready\.reveal-mobile/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(scrollReveal, /\[data-reveal-item\]/);

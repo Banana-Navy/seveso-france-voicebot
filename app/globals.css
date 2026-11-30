@@ -2462,9 +2462,18 @@ main {
     grid-template-columns: 1fr;
   }
 
+  .technology-copy {
+    order: 1;
+  }
+
   .technology-image {
+    order: 2;
     grid-row: auto;
     min-height: 310px;
+  }
+
+  .technology-cta {
+    order: 3;
   }
 
   .technology-copy,
