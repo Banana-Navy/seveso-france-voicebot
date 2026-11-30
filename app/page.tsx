@@ -96,7 +96,7 @@ export default function Home() {
         <header className="site-header shell">
           <a className="seveso-lockup" href="#accueil" aria-label="SEVESO France, accueil">
             <strong>SEVESO</strong>
-            <span>FRANCE /<br />VOICEBOT DÉMO</span>
+            <span>FRANCE /<br /><b>VOICEBOT </b>DÉMO</span>
           </a>
 
           <nav aria-label="Navigation principale">
@@ -112,27 +112,45 @@ export default function Home() {
             <VoicebotTrigger className="button button-dark button-small">
               Tester le voicebot <Arrow />
             </VoicebotTrigger>
+            <details className="mobile-menu">
+              <summary role="button" aria-label="Ouvrir la navigation">
+                <i aria-hidden="true" />
+                <i aria-hidden="true" />
+                <i aria-hidden="true" />
+              </summary>
+              <div>
+                <a href="#dispositif">Le dispositif</a>
+                <a href="#scenarios">Scénarios</a>
+                <a href="#reflexes">Les bons réflexes</a>
+                <a href="#sources">Sources officielles</a>
+              </div>
+            </details>
           </div>
         </header>
 
         <div className="hero-grid shell">
           <div className="hero-copy">
             <p className="eyebrow with-line">Risques industriels /<br />communication de crise</p>
-            <h1 className="masked-title section-title">
+            <h1 className="masked-title section-title" aria-label="Une voix claire, même dans l’urgence">
               <span className="title-line"><span>Une voix</span></span>
-              <span className="title-line"><span>claire, même</span></span>
+              <span className="title-line"><span>claire,<span className="hero-desktop-word"> même</span></span></span>
+              <span className="title-line hero-mobile-line"><span>même dans</span></span>
               <span className="title-line muted">
-                <span>dans l’<span className="urgency-word">urgence</span></span>
+                <span><span className="hero-desktop-word">dans </span><span className="urgency-word">l’urgence</span></span>
               </span>
             </h1>
-            <p className="hero-intro">Un assistant vocal pour informer, guider et rassurer face aux risques industriels.</p>
+            <p className="hero-intro">
+              <span className="hero-intro-desktop">Un assistant vocal pour informer, guider et rassurer face aux risques industriels.</span>
+              <span className="hero-intro-mobile">Informer, guider et rassurer face aux risques industriels.</span>
+            </p>
             <div className="hero-buttons">
               <VoicebotTrigger className="listen-button" aria-label="Tester le voicebot">
                 <span className="play-button" aria-hidden="true">▶</span>
+                <span className="mobile-hero-mic" aria-hidden="true"><MicrophoneIcon /></span>
                 <span>TESTER LE VOICEBOT</span>
               </VoicebotTrigger>
             </div>
-            <p className="demo-label">Démonstration · scénario fictif</p>
+            <p className="mobile-demo-note">Démo vocale · Microphone requis</p>
           </div>
 
           <div className="hero-side-note" aria-hidden="true">
@@ -178,12 +196,14 @@ export default function Home() {
 
         <div className="scenario-grid">
           {scenarios.map((scenario) => (
-            <article className="scenario-card" key={scenario.title}>
+            <article className="scenario-card" key={scenario.title} data-reveal-item>
               <img src={asset(scenario.image)} alt="" width="1024" height="1536" loading="lazy" />
               <div className="scenario-card-wash" />
               <div className="scenario-card-copy">
-                <span className={`icon-sprite icon-sprite-light ${scenario.spriteClass}`} aria-hidden="true" />
-                <h3>{scenario.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h3>
+                <div className="scenario-card-title">
+                  <span className={`icon-sprite icon-sprite-light ${scenario.spriteClass}`} aria-hidden="true" />
+                  <h3>{scenario.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h3>
+                </div>
                 <p>{scenario.text}</p>
                 <VoicebotTrigger className="circle-arrow" aria-label={`Tester le scénario ${scenario.title.replace("\n", " ")}`}>
                   <Arrow />
@@ -198,8 +218,8 @@ export default function Home() {
         <div className="technology-image" role="img" aria-label="Architecture en béton avec lumière orange" />
         <div className="technology-copy">
           <p className="eyebrow">Le dispositif</p>
-          <h2 className="masked-title section-title" id="technology-title">
-            <TitleLines lines={[{ text: "La technologie" }, { text: "au service" }, { text: "du lien", muted: true }]} />
+          <h2 className="masked-title section-title" id="technology-title" aria-label="La technologie au service du lien">
+            <TitleLines lines={[{ text: "La technologie" }, { text: "au service du lien", muted: true }]} />
           </h2>
           <p>Un dispositif pensé pour compléter la communication des autorités et faciliter l’accès à l’information.</p>
         </div>
@@ -226,7 +246,7 @@ export default function Home() {
           </div>
           <div className="reflexes-grid">
             {reflexes.map((reflex) => (
-              <article className="reflex-card" key={reflex.title}>
+              <article className="reflex-card" key={reflex.title} data-reveal-item>
                 <div className="reflex-card-top">
                   <span className={`icon-sprite icon-sprite-light ${reflex.spriteClass}`} aria-hidden="true" />
                 </div>
@@ -261,16 +281,16 @@ export default function Home() {
           <p>La base vocale est structurée pour la recherche sémantique, avec des réponses courtes adaptées à l’oral et des garde-fous explicites contre les informations non vérifiées.</p>
         </div>
         <div className="source-links">
-          <a href="https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel" target="_blank" rel="noreferrer">
+          <a href="https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel" target="_blank" rel="noreferrer" data-reveal-item>
             <span>Géorisques</span><strong>Accident industriel</strong><Arrow />
           </a>
-          <a href="https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des" target="_blank" rel="noreferrer">
+          <a href="https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des" target="_blank" rel="noreferrer" data-reveal-item>
             <span>Sécurité civile</span><strong>Sirènes et SAIP</strong><Arrow />
           </a>
-          <a href="https://www.interieur.gouv.fr/actualites/actualites-du-ministere/tout-savoir-sur-dispositif-national-fr-alert" target="_blank" rel="noreferrer">
+          <a href="https://www.interieur.gouv.fr/actualites/actualites-du-ministere/tout-savoir-sur-dispositif-national-fr-alert" target="_blank" rel="noreferrer" data-reveal-item>
             <span>Ministère de l’Intérieur</span><strong>FR-Alert</strong><Arrow />
           </a>
-          <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F33954" target="_blank" rel="noreferrer">
+          <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F33954" target="_blank" rel="noreferrer" data-reveal-item>
             <span>Service-Public</span><strong>Numéros d’urgence</strong><Arrow />
           </a>
         </div>

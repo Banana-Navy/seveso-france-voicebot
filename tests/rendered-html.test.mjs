@@ -25,15 +25,17 @@ test("server-renders the complete French SEVESO landing page", async () => {
   assert.match(html, /BANANA NAVY PROJECT ONLY/);
   assert.match(html, /Marc-Antoine/);
   assert.match(html, /Prototype de démonstration/);
+  assert.doesNotMatch(html, /Démonstration · scénario fictif/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
 test("keeps supplied imagery, responsive styles and French official sources wired", async () => {
-  const [page, css, layout, packageJson] = await Promise.all([
+  const [page, css, layout, packageJson, scrollReveal] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
+    readFile(new URL("../components/scroll-reveal.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(page, /hero-industrial-horns\.webp/);
   assert.match(page, /icons-light\.webp|icon-sprite-light/);
@@ -41,8 +43,16 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(page, /georisques\.gouv\.fr/);
   assert.match(page, /securite-civile\.interieur\.gouv\.fr/);
   assert.match(page, /service-public\.gouv\.fr/);
+  assert.match(page, /scenario-card-title/);
+  assert.match(page, /La technologie[\s\S]*au service du lien/);
+  assert.doesNotMatch(page, /Démonstration · scénario fictif/);
+  assert.match(css, /--page-gutter:[^;]*2rem/);
+  assert.match(css, /--section-heading-size/);
   assert.match(css, /@media \(max-width: 680px\)/);
+  assert.match(css, /reveal-ready\.reveal-mobile/);
   assert.match(css, /prefers-reduced-motion/);
+  assert.match(scrollReveal, /\[data-reveal-item\]/);
+  assert.match(scrollReveal, /IntersectionObserver/);
   assert.match(layout, /<html lang="fr">/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
