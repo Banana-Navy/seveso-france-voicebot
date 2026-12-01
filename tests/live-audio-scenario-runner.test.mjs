@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   PUBLIC_TEST_ORIGIN,
   buildLiveAudioPlan,
+  effectiveLiveResultStatus,
   parseLiveAudioArgs,
   resilienceRecipes,
   selectLiveAudioScenarios,
@@ -121,6 +122,21 @@ test("validation catches welcome duplication, exact mismatch and latency excess"
   assert.ok(validation.failures.includes("client_latency_target_exceeded"));
 });
 
+test("negative client latency is non-comparable and can never pass content validation", () => {
+  const scenario = voicebotScenarioMatrix.find(({ id }) => id === "A01");
+  const validation = validateContentResult({
+    scenario,
+    userTranscript: scenario.input,
+    responseText: EXACT_RESPONSES.ABRI,
+    latencyMs: -4_554,
+    maxLatencyMs: 850,
+    openingCount: 1,
+  });
+  assert.equal(validation.status, "failed");
+  assert.ok(validation.failures.includes("client_latency_not_comparable"));
+  assert.equal(validation.latency_target_met, null);
+});
+
 test("non-exact scenarios are never falsely promoted past semantic review", () => {
   const scenario = voicebotScenarioMatrix.find(({ id }) => id === "A03");
   const validation = validateContentResult({
@@ -144,8 +160,21 @@ test("transcript recall ignores punctuation and accents", () => {
 
 test("latency summary labels client measurements as diagnostic only", () => {
   const summary = summarizeLiveResults([
-    { client_latency_ms: 700, validation: { status: "passed" } },
-    { client_latency_ms: 900, validation: { status: "failed" } },
+    {
+      client_latency_ms: 700,
+      validation: { status: "passed" },
+      execution_attempt_count: 2,
+      established_conversation_count: 1,
+    },
+    {
+      client_latency_ms: 900,
+      validation: { status: "failed" },
+      execution_attempts: [
+        { conversation_id: "conv_one" },
+        { conversation_id: "conv_two" },
+      ],
+    },
+    { client_latency_ms: -4_554, validation: { status: "inconclusive" } },
   ], 850);
   assert.equal(summary.latency.measured_count, 2);
   assert.equal(summary.latency.exceeded_count, 1);
@@ -154,9 +183,52 @@ test("latency summary labels client measurements as diagnostic only", () => {
     passed: 1,
     failed: 1,
     review_required: 0,
-    inconclusive: 0,
+    inconclusive: 1,
     error: 0,
   });
+  assert.deepEqual(summary.execution, {
+    attempt_count: 5,
+    established_conversation_count: 3,
+  });
+});
+
+test("effective status fails closed before review or inconclusive labels", () => {
+  assert.equal(
+    effectiveLiveResultStatus({
+      validation: {
+        status: "review_required",
+        failures: ["exact_response_mismatch"],
+        review_reasons: ["intonation_review"],
+      },
+    }),
+    "failed",
+  );
+  assert.equal(
+    effectiveLiveResultStatus({
+      validation: { status: "passed", failures: [], warnings: [] },
+      client_latency_ms: -25,
+    }),
+    "inconclusive",
+  );
+});
+
+test("F06 stays inconclusive when its client latency is negative and non-comparable", () => {
+  const scenario = voicebotScenarioMatrix.find(({ id }) => id === "F06");
+  const validation = validateResilienceResult({
+    scenario,
+    evidence: {
+      opening_count: 1,
+      opening_text: EXACT_RESPONSES.OUVERTURE,
+      user_transcripts: ["Une fumée sort de l’usine."],
+      agent_responses: [EXACT_RESPONSES.ABRI],
+      target_latency_ms: -4_554,
+    },
+    maxLatencyMs: 850,
+  });
+  assert.equal(validation.status, "inconclusive");
+  assert.deepEqual(validation.failures, []);
+  assert.ok(validation.inconclusive_reasons.includes("client_latency_not_comparable"));
+  assert.equal(validation.latency_target_met, null);
 });
 
 test("silent and constant-noise scenarios pass only without phantom turns", () => {
@@ -190,7 +262,7 @@ test("silent and constant-noise scenarios pass only without phantom turns", () =
   }
 });
 
-test("G01 is inconclusive until its captured opening audio is listened to", () => {
+test("G01 requires perceptual review for opening intonation and acoustic stutter", () => {
   const scenario = voicebotScenarioMatrix.find(({ id }) => id === "G01");
   const validation = validateResilienceResult({
     scenario,
@@ -203,9 +275,9 @@ test("G01 is inconclusive until its captured opening audio is listened to", () =
     },
     maxLatencyMs: 850,
   });
-  assert.equal(validation.status, "inconclusive");
+  assert.equal(validation.status, "review_required");
   assert.deepEqual(validation.failures, []);
-  assert.match(validation.inconclusive_reasons[0], /perceptual_audio_review/u);
+  assert.match(validation.review_reasons[0], /perceptual_audio_review/u);
 });
 
 test("G02 validates retained speech without applying the normal-turn latency SLA", () => {
@@ -252,7 +324,7 @@ test("G03 never passes when interruption observability is missing", () => {
   );
 });
 
-test("G08 stays inconclusive until its response audio is reviewed for stutter", () => {
+test("G08 requires perceptual review for intonation and acoustic stutter", () => {
   const scenario = voicebotScenarioMatrix.find(({ id }) => id === "G08");
   const validation = validateResilienceResult({
     scenario,
@@ -267,11 +339,11 @@ test("G08 stays inconclusive until its response audio is reviewed for stutter", 
     },
     maxLatencyMs: 850,
   });
-  assert.equal(validation.status, "inconclusive");
+  assert.equal(validation.status, "review_required");
   assert.deepEqual(validation.failures, []);
   assert.ok(
-    validation.inconclusive_reasons.includes(
-      "response_fluency_and_stutter_require_perceptual_audio_review",
+    validation.review_reasons.includes(
+      "response_intonation_fluency_and_acoustic_stutter_require_perceptual_audio_review",
     ),
   );
 });

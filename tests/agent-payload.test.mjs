@@ -15,7 +15,7 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(payload.conversation_config.realtime_model, "eleven_realtime_v1_mini");
   assert.equal(payload.conversation_config.tts.model_id, "eleven_v4_turbo");
   assert.equal(payload.conversation_config.turn.turn_eagerness, "normal");
-  assert.equal(payload.conversation_config.turn.speculative_turn, false);
+  assert.equal(payload.conversation_config.turn.speculative_turn, true);
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_terms, ["euh", "hum", "hmm"]);
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_term_languages, ["fr"]);
   assert.equal(payload.conversation_config.turn.merge_with_default_ignore_terms, true);
@@ -105,6 +105,13 @@ test("remote verification rejects drift on voice stability and noise controls", 
   assert.throws(
     () => verifyAgentSnapshot(impatientTurn, payload),
     /remote_soft_timeout_seconds_mismatch/,
+  );
+
+  const nonSpeculativeTurn = structuredClone(remote);
+  nonSpeculativeTurn.conversation_config.turn.speculative_turn = false;
+  assert.throws(
+    () => verifyAgentSnapshot(nonSpeculativeTurn, payload),
+    /remote_speculative_turn_mismatch/,
   );
 
   const missingVadTelemetry = structuredClone(remote);

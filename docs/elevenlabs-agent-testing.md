@@ -54,3 +54,42 @@ consomme davantage de crédits mais permet de détecter les réponses instables.
 - [Mettre à jour un test](https://elevenlabs.io/docs/api-reference/tests/update)
 - [Lancer les tests](https://elevenlabs.io/docs/api-reference/tests/run-tests)
 - [Lire une invocation](https://elevenlabs.io/docs/api-reference/tests/test-invocations/get)
+
+## Validation audio live
+
+Le runner `scripts/run-live-audio-scenarios.mjs` exécute les 60 scénarios avec
+de vrais stimuli audio. Il conserve les WAV, les événements assainis et un
+`result.json` par scénario sous `remote-validation/live-audio/`.
+
+Plan hors ligne complet :
+
+```sh
+npm run agent:live-scenarios -- --suite=all
+```
+
+Exécution live explicitement autorisée :
+
+```sh
+npm run agent:live-scenarios -- --suite=all --live
+```
+
+Chaque fichier audio agent reçoit deux niveaux de contrôle séparés :
+
+- métriques objectives : répétitions textuelles verbatim consécutives, énergie
+  PCM, silence initial/final, silences internes, écrêtage, débit estimé et
+  signal conservateur de coupure en fin de fichier ;
+- revue perceptive : intonation, naturel et bégaiement acoustique non visible
+  dans la transcription.
+
+Les mesures d’énergie et de débit sont qualifiées de proxys. Elles peuvent
+déclencher un échec objectif ou une `review_required`, mais ne prouvent jamais
+à elles seules la qualité de l’intonation. Les scénarios G01 et G08 restent donc
+`review_required` jusqu’à l’écoute de leurs WAV, même si les métriques
+automatiques sont propres.
+
+Une ouverture qui échoue pour une raison transitoire est rejouée une seule
+fois. Ce plafond maintient une campagne de 60 scénarios sous la limite de
+l’agent, configurée à 120 conversations par jour. La connexion aux métadonnées
+et le premier message ont des délais bornés, et chaque tentative reste visible dans
+`execution_attempts`. Une latence négative, possible lorsque du bruit continue
+après la parole utile, est exclue des percentiles et classée non comparable.

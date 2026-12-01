@@ -171,7 +171,7 @@ export function buildAgentPayload(project, { knowledgeDocumentId = "__KNOWLEDGE_
         turn_eagerness: "normal",
         turn_timeout: 7,
         spelling_patience: "auto",
-        speculative_turn: false,
+        speculative_turn: true,
         interruption_ignore_terms: ["euh", "hum", "hmm"],
         interruption_ignore_term_languages: ["fr"],
         merge_with_default_ignore_terms: true,

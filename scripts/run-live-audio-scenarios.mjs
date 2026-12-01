@@ -9,6 +9,11 @@ import { promisify } from "node:util";
 import WsWebSocket from "ws";
 import { WebSocketConnection } from "../node_modules/@elevenlabs/client/dist/utils/WebSocketConnection.js";
 import {
+  analyzePcm16Audio,
+  assessVoiceQuality,
+  mergeObjectiveVoiceQuality,
+} from "./lib/audio-quality-metrics.mjs";
+import {
   CONTENT_GROUPS,
   PUBLIC_TEST_ORIGIN,
   buildLiveAudioPlan,
@@ -19,6 +24,8 @@ import {
   validateContentResult,
   validateResilienceResult,
 } from "./lib/live-audio-scenario-runner.mjs";
+import { writeLiveAudioMarkdownReportFromJson } from "./lib/live-audio-markdown-report.mjs";
+import { runWithTransientOpeningRetries } from "./lib/live-audio-retry.mjs";
 import { voicebotScenarioMatrix } from "../tests/voicebot-scenario-matrix.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -62,6 +69,15 @@ const trailingSilenceMilliseconds = 1_600;
 const responseIdleMilliseconds = 750;
 const responsePlaybackMarginMilliseconds = 500;
 const scenarioTimeoutMilliseconds = 90_000;
+const openingTimeoutMilliseconds = 30_000;
+const connectionSetupTimeoutMilliseconds = 20_000;
+const connectionHandshakeTimeoutMilliseconds = 15_000;
+const maximumScenarioAttempts = 2;
+let latestSocketAwaitingMetadata = null;
+
+function registerSocketAwaitingMetadata(socket) {
+  latestSocketAwaitingMetadata = socket;
+}
 
 function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
@@ -231,8 +247,13 @@ function createCollector(connection) {
   };
 }
 
-async function waitForResponseAudioStart({ collector, afterOrdinal, label }) {
-  const deadline = Date.now() + scenarioTimeoutMilliseconds;
+async function waitForResponseAudioStart({
+  collector,
+  afterOrdinal,
+  label,
+  timeoutMilliseconds = scenarioTimeoutMilliseconds,
+}) {
+  const deadline = Date.now() + timeoutMilliseconds;
   while (Date.now() < deadline) {
     if (collector.disconnected) {
       throw new Error(
@@ -258,8 +279,14 @@ async function waitForResponseAudioStart({ collector, afterOrdinal, label }) {
   throw new Error(`Aucun début de réponse audio reçu pour ${label}.`);
 }
 
-async function waitForCompleteResponse({ collector, connection, afterOrdinal, label }) {
-  const deadline = Date.now() + scenarioTimeoutMilliseconds;
+async function waitForCompleteResponse({
+  collector,
+  connection,
+  afterOrdinal,
+  label,
+  timeoutMilliseconds = scenarioTimeoutMilliseconds,
+}) {
+  const deadline = Date.now() + timeoutMilliseconds;
   while (Date.now() < deadline) {
     if (collector.disconnected) {
       throw new Error(
@@ -664,6 +691,13 @@ async function writeAgentAudio({ collector, connection, directory }) {
     const raw = Buffer.concat(audio.chunks);
     if (raw.length === 0) continue;
     const pcm = toPcm16(raw, connection.outputFormat);
+    const audioMetrics = analyzePcm16Audio(pcm, connection.outputFormat.sampleRate, {
+      transcript: response.text,
+    });
+    const voiceQuality = assessVoiceQuality({
+      text: response.text,
+      audioMetrics,
+    });
     const filename = `${String(response.ordinal).padStart(2, "0")}-agent-event-${response.event_id}.wav`;
     const bytes = wave(pcm, connection.outputFormat.sampleRate);
     await writeFile(resolve(directory, filename), bytes);
@@ -673,6 +707,7 @@ async function writeAgentAudio({ collector, connection, directory }) {
       file: resolve(directory, filename),
       duration_seconds: Number((pcm.length / 2 / connection.outputFormat.sampleRate).toFixed(3)),
       sha256: sha256(bytes),
+      voice_quality: voiceQuality,
     });
   }
   return artifacts;
@@ -776,10 +811,38 @@ async function sendPreparedTurn({
 }
 
 async function createPublicConnection() {
-  return WebSocketConnection.create({
-    agentId,
-    overrides: { agent: { language: "fr" } },
-  });
+  let timeoutId = null;
+  try {
+    const connection = await Promise.race([
+      WebSocketConnection.create({
+        agentId,
+        overrides: { agent: { language: "fr" } },
+      }),
+      new Promise((resolveConnection, rejectConnection) => {
+        timeoutId = setTimeout(() => {
+          latestSocketAwaitingMetadata?.terminate();
+          latestSocketAwaitingMetadata = null;
+          rejectConnection(
+            new Error("Délai dépassé pendant la connexion aux métadonnées."),
+          );
+        }, connectionSetupTimeoutMilliseconds);
+      }),
+    ]);
+    latestSocketAwaitingMetadata = null;
+    return connection;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+  }
+}
+
+async function closePublicConnection(connection) {
+  if (!connection) return;
+  const socket = connection.socket;
+  if (!socket || socket.readyState === WsWebSocket.CLOSED) return;
+  const closed = new Promise((resolveClosed) => socket.once("close", resolveClosed));
+  connection.close();
+  await Promise.race([closed, wait(3_000)]);
+  if (socket.readyState !== WsWebSocket.CLOSED) socket.terminate();
 }
 
 async function runContentScenario(scenario) {
@@ -794,6 +857,7 @@ async function runContentScenario(scenario) {
       connection,
       afterOrdinal: 0,
       label: `${scenario.id}-opening`,
+      timeoutMilliseconds: openingTimeoutMilliseconds,
     });
     const openingCount = collector.responses.length;
 
@@ -818,7 +882,7 @@ async function runContentScenario(scenario) {
       text: scenario.input,
       voice: voiceForScenario(scenario),
     });
-    const validation = validateContentResult({
+    const baseValidation = validateContentResult({
       scenario,
       userTranscript: target.user_transcript,
       responseText: target.response.text,
@@ -827,6 +891,11 @@ async function runContentScenario(scenario) {
       openingCount,
     });
     const agentAudio = await writeAgentAudio({ collector, connection, directory });
+    const qualityChecks = agentAudio
+      .filter(({ event_id: eventId }) =>
+        [opening.event_id, target.response.event_id].map(String).includes(String(eventId)))
+      .map(({ voice_quality: quality }) => quality);
+    const validation = mergeObjectiveVoiceQuality(baseValidation, qualityChecks);
     const result = {
       scenario_id: scenario.id,
       group: scenario.group,
@@ -862,6 +931,14 @@ async function runContentScenario(scenario) {
       latency_qualification: "client_observed_diagnostic_not_server_sla",
       stream: target.stream,
       validation,
+      voice_quality: {
+        opening: agentAudio.find(
+          ({ event_id: eventId }) => String(eventId) === String(opening.event_id),
+        )?.voice_quality ?? null,
+        response: agentAudio.find(
+          ({ event_id: eventId }) => String(eventId) === String(target.response.event_id),
+        )?.voice_quality ?? null,
+      },
       agent_audio: agentAudio,
       disconnect: collector.disconnected,
       sanitized_events: collector.events,
@@ -872,6 +949,7 @@ async function runContentScenario(scenario) {
     const result = {
       scenario_id: scenario.id,
       group: scenario.group,
+      conversation_id: connection?.conversationId ?? null,
       generated_at: new Date().toISOString(),
       api_key_used: false,
       error: error instanceof Error ? error.message : String(error),
@@ -880,8 +958,7 @@ async function runContentScenario(scenario) {
     await writeFile(resolve(directory, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
     return result;
   } finally {
-    connection?.close();
-    await wait(250);
+    await closePublicConnection(connection);
   }
 }
 
@@ -979,7 +1056,8 @@ async function runG02({ connection, collector, directory }) {
   const openingStart = await waitForResponseAudioStart({
     collector,
     afterOrdinal: 0,
-    label: "G02-début-accueil",
+    label: "G02-opening-start",
+    timeoutMilliseconds: openingTimeoutMilliseconds,
   });
   const openingCountAtInput = collector.responses.length;
   const targetStartAt = openingStart.audio_first_packet_epoch_ms + 350;
@@ -1000,7 +1078,8 @@ async function runG02({ connection, collector, directory }) {
     collector,
     connection,
     afterOrdinal: 0,
-    label: "G02-accueil-complet",
+    label: "G02-opening-complete",
+    timeoutMilliseconds: openingTimeoutMilliseconds,
   });
   const openingAudio = collector.audioByEvent.get(String(opening.event_id));
   const speechStartedAt = target.stream.first_non_silent_sent_at_epoch_ms;
@@ -1224,6 +1303,7 @@ async function runResilienceScenario(scenario) {
         connection,
         afterOrdinal: 0,
         label: `${scenario.id}-opening`,
+        timeoutMilliseconds: openingTimeoutMilliseconds,
       });
       if (scenario.group === "F") {
         execution = await runNoiseResilienceScenario({
@@ -1261,12 +1341,18 @@ async function runResilienceScenario(scenario) {
         });
       }
     }
-    const validation = validateResilienceResult({
+    const agentAudio = await writeAgentAudio({ collector, connection, directory });
+    const baseValidation = validateResilienceResult({
       scenario,
       evidence: execution.evidence,
       maxLatencyMs: options.maxLatencyMs,
     });
-    const agentAudio = await writeAgentAudio({ collector, connection, directory });
+    const interruptedEventId = execution.evidence?.interrupted_response_event_id;
+    const qualityChecks = agentAudio
+      .filter(({ event_id: eventId }) =>
+        interruptedEventId === undefined || String(eventId) !== String(interruptedEventId))
+      .map(({ voice_quality: quality }) => quality);
+    const validation = mergeObjectiveVoiceQuality(baseValidation, qualityChecks);
     const result = {
       scenario_id: scenario.id,
       group: scenario.group,
@@ -1285,6 +1371,11 @@ async function runResilienceScenario(scenario) {
       forbidden: scenario.forbidden,
       ...execution,
       validation,
+      voice_quality: agentAudio.map(({ event_id: eventId, response_ordinal: ordinal, voice_quality: quality }) => ({
+        event_id: eventId,
+        response_ordinal: ordinal,
+        ...quality,
+      })),
       agent_audio: agentAudio,
       disconnect: collector.disconnected,
       sanitized_events: collector.events,
@@ -1295,6 +1386,7 @@ async function runResilienceScenario(scenario) {
     const result = {
       scenario_id: scenario.id,
       group: scenario.group,
+      conversation_id: connection?.conversationId ?? null,
       generated_at: new Date().toISOString(),
       api_key_used: false,
       error: error instanceof Error ? error.message : String(error),
@@ -1303,64 +1395,33 @@ async function runResilienceScenario(scenario) {
     await writeFile(resolve(directory, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
     return result;
   } finally {
-    connection?.close();
-    await wait(250);
+    await closePublicConnection(connection);
   }
 }
 
-async function runScenario(scenario) {
+async function runScenarioOnce(scenario) {
   return CONTENT_GROUPS.includes(scenario.group)
     ? runContentScenario(scenario)
     : runResilienceScenario(scenario);
 }
 
-function markdownReport(report) {
-  const escapeCell = (value) => compact(value).replaceAll("|", "\\|");
-  const lines = [
-    "# Matrice audio live ElevenLabs — SEVESO France",
-    "",
-    `- Généré le : ${report.generated_at}`,
-    `- Agent public : \`${report.agent_id}\``,
-    `- Origin : \`${report.origin_header}\``,
-    `- Clé API : non utilisée`,
-    `- Scénarios exécutés : ${report.summary.scenario_count}`,
-    `- PASS / FAIL / INCONCLUSIVE / revue : ${report.summary.statuses.passed} / ${report.summary.statuses.failed} / ${report.summary.statuses.inconclusive} / ${report.summary.statuses.review_required}`,
-    `- Cible de latence client observée : ${report.summary.latency.maximum_target_ms} ms`,
-    "- Cette latence inclut le transport WebSocket et ne remplace pas la métrique serveur officielle.",
-    "",
-    "| ID | Statut | Transcription utilisateur | Réponse | Latence client |",
-    "| --- | --- | --- | --- | ---: |",
-  ];
-  for (const result of report.results) {
-    lines.push(
-      `| ${result.scenario_id} | ${result.validation?.status ?? "error"} | ${escapeCell(result.user_transcript ?? "—")} | ${escapeCell(result.response_text ?? result.error ?? "—")} | ${Number.isFinite(result.client_latency_ms) ? `${result.client_latency_ms} ms` : "—"} |`,
-    );
-  }
-  const inconclusiveResults = report.results.filter(
-    (result) => result.validation?.status === "inconclusive",
+async function runScenario(scenario) {
+  const result = await runWithTransientOpeningRetries(
+    () => runScenarioOnce(scenario),
+    {
+      maximumAttempts: maximumScenarioAttempts,
+      retryDelayMilliseconds: 1_500,
+      onRetry: ({ attempt, next_attempt: nextAttempt, error }) => {
+        process.stderr.write(
+          `[${scenario.id}] ouverture transitoire en échec à la tentative ${attempt}; ` +
+          `nouvelle tentative ${nextAttempt}: ${error}\n`,
+        );
+      },
+    },
   );
-  if (inconclusiveResults.length > 0) {
-    lines.push("", "## Résultats inconclusifs", "");
-    for (const result of inconclusiveResults) {
-      lines.push(
-        `- \`${result.scenario_id}\` : ${(result.validation.inconclusive_reasons ?? []).join(", ")}`,
-      );
-    }
-  }
-  lines.push(
-    "",
-    "## Synthèse de latence",
-    "",
-    `- Min / p50 / p95 / max : ${report.summary.latency.min_ms ?? "n/a"} / ${report.summary.latency.p50_ms ?? "n/a"} / ${report.summary.latency.p95_ms ?? "n/a"} / ${report.summary.latency.max_ms ?? "n/a"} ms`,
-    `- Dépassements : ${report.summary.latency.exceeded_count}`,
-    "",
-    "## Limites de cette exécution",
-    "",
-    "- Les scénarios sans réponse exacte restent marqués `review_required` jusqu’à revue sémantique de la transcription et de l’audio.",
-    "- Les interdits de la matrice sont conservés dans chaque résultat pour revue ; ils ne sont pas transformés en faux contrôles littéraux.",
-    "- Les 14 scénarios F/G sont réellement injectés en audio. La fluidité et l’intonation ne pouvant pas être prouvées par les seuls événements, le scénario concerné est `inconclusive` jusqu’à écoute du WAV conservé.",
-  );
-  return `${lines.join("\n")}\n`;
+  const directory = resolve(outputDirectory, scenario.id);
+  await writeFile(resolve(directory, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
+  return result;
 }
 
 async function verifyLocalAudioTools() {
@@ -1377,7 +1438,11 @@ class OriginAllowlistedWebSocket extends WsWebSocket {
     if (url.protocol !== "wss:" || url.hostname !== "api.elevenlabs.io") {
       throw new Error(`Hôte WebSocket non autorisé: ${url.origin}.`);
     }
-    super(address, protocols, { origin: PUBLIC_TEST_ORIGIN });
+    super(address, protocols, {
+      origin: PUBLIC_TEST_ORIGIN,
+      handshakeTimeout: connectionHandshakeTimeoutMilliseconds,
+    });
+    registerSocketAwaitingMetadata(this);
   }
 }
 
@@ -1408,14 +1473,18 @@ try {
     results,
     summary: summarizeLiveResults(results, options.maxLatencyMs),
   };
-  await Promise.all([
-    writeFile(resolve(outputDirectory, "report.json"), `${JSON.stringify(report, null, 2)}\n`),
-    writeFile(resolve(outputDirectory, "report.md"), markdownReport(report)),
-  ]);
+  const reportJsonPath = resolve(outputDirectory, "report.json");
+  const reportMarkdownPath = resolve(outputDirectory, "report.md");
+  await writeFile(reportJsonPath, `${JSON.stringify(report, null, 2)}\n`);
+  await writeLiveAudioMarkdownReportFromJson(
+    reportJsonPath,
+    voicebotScenarioMatrix,
+    reportMarkdownPath,
+  );
   process.stdout.write(`${JSON.stringify({
     output_directory: outputDirectory,
-    report_json: resolve(outputDirectory, "report.json"),
-    report_markdown: resolve(outputDirectory, "report.md"),
+    report_json: reportJsonPath,
+    report_markdown: reportMarkdownPath,
     ...report.summary,
   }, null, 2)}\n`);
   if (report.summary.statuses.failed > 0 || report.summary.statuses.error > 0) {

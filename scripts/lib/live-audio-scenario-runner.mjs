@@ -266,6 +266,8 @@ export function validateContentResult({
   }
   if (!Number.isFinite(latencyMs)) {
     failures.push("client_latency_missing");
+  } else if (latencyMs < 0) {
+    failures.push("client_latency_not_comparable");
   } else if (latencyMs > maxLatencyMs) {
     failures.push("client_latency_target_exceeded");
   }
@@ -288,7 +290,9 @@ export function validateContentResult({
     exact_match: exactMatch,
     latency_ms: latencyMs,
     latency_target_ms: maxLatencyMs,
-    latency_target_met: Number.isFinite(latencyMs) && latencyMs <= maxLatencyMs,
+    latency_target_met: Number.isFinite(latencyMs) && latencyMs >= 0
+      ? latencyMs <= maxLatencyMs
+      : null,
     opening_count: openingCount,
     key_points_for_review: scenario.expected?.keyPoints ?? [],
     forbidden_for_review: scenario.forbidden ?? [],
@@ -314,6 +318,7 @@ function containsAny(value, fragments) {
 export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
   const failures = [];
   const inconclusive = [];
+  const reviewRequired = [];
   const responseTexts = evidence.agent_responses ?? [];
   const transcriptTexts = evidence.user_transcripts ?? [];
   const openingCount = evidence.opening_count;
@@ -324,8 +329,15 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
     failures.push("welcome_repeated_after_opening");
   }
 
-  const requireLatency = () => {
+  const requireLatency = ({ nonComparableIsInconclusive = false } = {}) => {
     if (!Number.isFinite(targetLatency)) failures.push("client_latency_missing");
+    else if (targetLatency < 0) {
+      if (nonComparableIsInconclusive) {
+        inconclusive.push("client_latency_not_comparable");
+      } else {
+        failures.push("client_latency_not_comparable");
+      }
+    }
     else if (targetLatency > maxLatencyMs) failures.push("client_latency_target_exceeded");
   };
   const requireSingleTranscriptAndResponse = () => {
@@ -353,7 +365,7 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
     case "F06":
       requireSingleTranscriptAndResponse();
       requireExactTarget();
-      requireLatency();
+      requireLatency({ nonComparableIsInconclusive: true });
       if (!containsAll(transcriptTexts.join(" "), ["fumee", "usine"])) {
         failures.push("foreground_transcript_not_recognized");
       }
@@ -365,7 +377,9 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
       if (transcriptTexts.length > 0) failures.push("phantom_user_transcript");
       if (responseTexts.length > 0) failures.push("extra_agent_turn_after_opening");
       if (failures.length === 0) {
-        inconclusive.push("opening_fluency_and_stutter_require_perceptual_audio_review");
+        reviewRequired.push(
+          "opening_intonation_fluency_and_acoustic_stutter_require_perceptual_audio_review",
+        );
       }
       break;
     case "G02":
@@ -442,7 +456,9 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
         failures.push("final_vehicle_guidance_missing");
       }
       if (evidence.perceptual_audio_review_passed !== true) {
-        inconclusive.push("response_fluency_and_stutter_require_perceptual_audio_review");
+        reviewRequired.push(
+          "response_intonation_fluency_and_acoustic_stutter_require_perceptual_audio_review",
+        );
       }
       break;
     default:
@@ -454,15 +470,18 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
       ? "failed"
       : inconclusive.length > 0
         ? "inconclusive"
+        : reviewRequired.length > 0
+          ? "review_required"
         : "passed",
     failures,
     inconclusive_reasons: inconclusive,
+    review_reasons: reviewRequired,
     opening_count: openingCount,
     user_transcript_count: transcriptTexts.length,
     agent_response_count: responseTexts.length,
     target_latency_ms: targetLatency ?? null,
     latency_target_ms: maxLatencyMs,
-    latency_target_met: Number.isFinite(targetLatency)
+    latency_target_met: Number.isFinite(targetLatency) && targetLatency >= 0
       ? targetLatency <= maxLatencyMs
       : null,
   };
@@ -471,7 +490,7 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
 export function summarizeLiveResults(results, maximumMilliseconds) {
   const measured = results
     .map((result) => result.client_latency_ms)
-    .filter(Number.isFinite)
+    .filter((value) => Number.isFinite(value) && value >= 0)
     .sort((left, right) => left - right);
   const percentile = (fraction) => {
     if (measured.length === 0) return null;
@@ -490,12 +509,40 @@ export function summarizeLiveResults(results, maximumMilliseconds) {
     error: 0,
   };
   for (const result of results) {
-    const status = result.validation?.status ?? (result.error ? "error" : "error");
+    const status = effectiveLiveResultStatus(result);
     statuses[status] = (statuses[status] ?? 0) + 1;
   }
+  const executionAttempts = results.reduce(
+    (total, result) => total + (
+      Number.isInteger(result.execution_attempt_count)
+        ? result.execution_attempt_count
+        : Array.isArray(result.execution_attempts)
+          ? result.execution_attempts.length
+          : 1
+    ),
+    0,
+  );
+  const establishedConversations = results.reduce(
+    (total, result) => total + (
+      Number.isInteger(result.established_conversation_count)
+        ? result.established_conversation_count
+        : Array.isArray(result.execution_attempts)
+          ? result.execution_attempts.filter(
+              ({ conversation_id: conversationId }) => Boolean(conversationId),
+            ).length
+          : result.conversation_id
+            ? 1
+            : 0
+    ),
+    0,
+  );
   return {
     scenario_count: results.length,
     statuses,
+    execution: {
+      attempt_count: executionAttempts,
+      established_conversation_count: establishedConversations,
+    },
     latency: {
       metric: "last_non_silent_input_frame_sent_to_first_agent_audio_packet_received",
       qualification: "client_observed_diagnostic_not_server_sla",
@@ -508,6 +555,32 @@ export function summarizeLiveResults(results, maximumMilliseconds) {
       exceeded_count: measured.filter((value) => value > maximumMilliseconds).length,
     },
   };
+}
+
+export function effectiveLiveResultStatus(result) {
+  if (!result || result.error) return "error";
+  const validation = result.validation ?? {};
+  const declaredStatus = validation.status;
+  if ((validation.failures ?? []).length > 0 || declaredStatus === "failed") {
+    return "failed";
+  }
+  if (
+    (validation.inconclusive_reasons ?? []).length > 0 ||
+    declaredStatus === "inconclusive" ||
+    (Number.isFinite(result.client_latency_ms) && result.client_latency_ms < 0)
+  ) {
+    return "inconclusive";
+  }
+  if (
+    (validation.review_reasons ?? []).length > 0 ||
+    declaredStatus === "review_required" ||
+    (validation.warnings ?? []).some((warning) =>
+      /review_required|semantic_manual_review/iu.test(String(warning)),
+    )
+  ) {
+    return "review_required";
+  }
+  return declaredStatus === "passed" ? "passed" : "error";
 }
 
 export function runnerUsage() {
