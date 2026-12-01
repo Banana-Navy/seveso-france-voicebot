@@ -21,6 +21,7 @@
     "agent:verify": "node scripts/verify-elevenlabs-agent.mjs",
     "agent:benchmark": "node scripts/benchmark-live-audio.mjs",
     "agent:live-scenarios": "node scripts/run-live-audio-scenarios.mjs",
+    "agent:post-call-verify": "node scripts/verify-elevenlabs-post-call.mjs",
     "agent:scenario-inventory": "node scripts/generate-scenario-inventory.mjs --write",
     "agent:scenario-inventory:check": "node scripts/generate-scenario-inventory.mjs --check"
   },

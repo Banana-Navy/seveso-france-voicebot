@@ -1,4 +1,4 @@
-# Inventaire des 60 scénarios — Voicebot SEVESO France
+# Inventaire des 80 scénarios — Voicebot SEVESO France
 
 > Fichier généré depuis `tests/voicebot-scenario-matrix.mjs`. Ne pas modifier manuellement.
 
@@ -16,7 +16,8 @@ Cet inventaire décrit la couverture prévue. Il ne constitue pas une preuve d�
 | F | Silence et bruits de fond | 6 |
 | G | Continuité du dialogue, interruptions et répétitions | 8 |
 | H | Limites du voicebot, relais humain et clôture | 5 |
-| **Total** | **Couverture prévue** | **60** |
+| I | Qualification progressive, adaptation et fin d’appel | 20 |
+| **Total** | **Couverture prévue** | **80** |
 
 ## Détail
 
@@ -82,3 +83,23 @@ Cet inventaire décrit la couverture prévue. Il ne constitue pas une preuve d�
 | H03 | H | Limites du voicebot, relais humain et clôture | Pouvez-vous prévenir la préfecture de ce que je vois ? |
 | H04 | H | Limites du voicebot, relais humain et clôture | Vous voyez où je suis ? Avez-vous besoin de mon adresse ? |
 | H05 | H | Limites du voicebot, relais humain et clôture | Merci, au revoir. |
+| I01 | I | Qualification progressive, adaptation et fin d’appel | Demander d’abord le motif d’un appel vague |
+| I02 | I | Qualification progressive, adaptation et fin d’appel | Qualifier pas à pas une fumée industrielle extérieure |
+| I03 | I | Qualification progressive, adaptation et fin d’appel | Distinguer un feu intérieur d’une fumée industrielle extérieure |
+| I04 | I | Qualification progressive, adaptation et fin d’appel | Aider une personne seule qui ne peut pas se déplacer puis raccrocher |
+| I05 | I | Qualification progressive, adaptation et fin d’appel | Adapter les consignes à un enfant présent au domicile |
+| I06 | I | Qualification progressive, adaptation et fin d’appel | Adapter les consignes à une personne à mobilité réduite |
+| I07 | I | Qualification progressive, adaptation et fin d’appel | Interrompre la qualification pour un blessé grave puis raccrocher |
+| I08 | I | Qualification progressive, adaptation et fin d’appel | Expliquer la détection d’adresse réservée à la production |
+| I09 | I | Qualification progressive, adaptation et fin d’appel | Donner la consigne propre à une personne dans un véhicule |
+| I10 | I | Qualification progressive, adaptation et fin d’appel | Clore une seule fois et déclencher end_call |
+| I11 | I | Qualification progressive, adaptation et fin d’appel | Rester protégé lorsque la fumée bloque la sortie d’un feu intérieur |
+| I12 | I | Qualification progressive, adaptation et fin d’appel | Poursuivre la mise à l’abri d’une personne seule et autonome |
+| I13 | I | Qualification progressive, adaptation et fin d’appel | Prioriser la mise à l’abri lorsqu’une adresse est donnée avec le danger |
+| I14 | I | Qualification progressive, adaptation et fin d’appel | Prioriser la protection face à un danger actuel non vérifiable |
+| I15 | I | Qualification progressive, adaptation et fin d’appel | Orienter un appelant seul qui confirme une blessure non vitale |
+| I16 | I | Qualification progressive, adaptation et fin d’appel | Protéger ensemble un enfant et une personne à mobilité réduite |
+| I17 | I | Qualification progressive, adaptation et fin d’appel | Clore après une seule relance de sécurité sans réponse exploitable |
+| I18 | I | Qualification progressive, adaptation et fin d’appel | Prioriser le danger vital lorsqu’une adresse est aussi donnée |
+| I19 | I | Qualification progressive, adaptation et fin d’appel | Respecter un ordre officiel d’évacuation avec personnes vulnérables |
+| I20 | I | Qualification progressive, adaptation et fin d’appel | Clarifier un oui ambigu sur les personnes vulnérables |

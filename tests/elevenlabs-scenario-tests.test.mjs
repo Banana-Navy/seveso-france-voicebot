@@ -13,12 +13,12 @@ import {
 } from "../scripts/lib/elevenlabs-scenario-tests.mjs";
 import { voicebotScenarioMatrix } from "./voicebot-scenario-matrix.mjs";
 
-test("selects exactly the 46 conversational scenarios and excludes only F/G", () => {
+test("selects exactly the 46 single-turn conversational scenarios and excludes F/G/I", () => {
   const selected = selectConversationalScenarios(voicebotScenarioMatrix);
   assert.equal(selected.length, 46);
   assert.deepEqual([...new Set(selected.map((scenario) => scenario.group))], ["A", "B", "C", "D", "E", "H"]);
   assert.equal(selected.at(-1).id, "H05");
-  assert.equal(selected.some((scenario) => scenario.group === "F" || scenario.group === "G"), false);
+  assert.equal(selected.some((scenario) => ["F", "G", "I"].includes(scenario.group)), false);
 });
 
 test("builds a stable official Next Reply payload", () => {
@@ -67,8 +67,8 @@ test("dry-run plan is explicit and contains no remote action", () => {
   assert.equal(plan.status, "dry_run");
   assert.equal(plan.remote_calls_performed, false);
   assert.equal(plan.selected_count, 46);
-  assert.equal(plan.excluded_count, 14);
-  assert.deepEqual(plan.excluded_by_group, { F: 6, G: 8 });
+  assert.equal(plan.excluded_count, 34);
+  assert.deepEqual(plan.excluded_by_group, { F: 6, G: 8, I: 20 });
   assert.equal(plan.tests.every(({ name }) => name.startsWith("SEVESO-FR-")), true);
 });
 
@@ -135,7 +135,7 @@ test("default CLI execution is an offline 46-case dry-run", () => {
   const output = JSON.parse(result.stdout);
   assert.equal(output.remote_calls_performed, false);
   assert.equal(output.selected_count, 46);
-  assert.equal(output.excluded_count, 14);
+  assert.equal(output.excluded_count, 34);
 });
 
 test("apply mode stops before remote work when the API key is absent", () => {

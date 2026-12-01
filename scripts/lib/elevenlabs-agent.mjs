@@ -112,7 +112,12 @@ function builtInTools() {
     play_keypad_touch_tone: null,
     voicemail_detection: null,
     language_detection: null,
-    end_call: null,
+    end_call: {
+      type: "system",
+      name: "end_call",
+      description: "Terminer l’appel après une demande explicite de fin de conversation, une conclusion naturelle clairement confirmée, après une consigne qui demande d’appeler les secours, ou dès que le parcours guidé de mise en sécurité est terminé. Prononcer le dernier message une seule fois, puis mettre fin à la session sans message d’au revoir supplémentaire, sans confirmation, sans nouvelle question et sans second au revoir.",
+      params: { system_tool_type: "end_call" },
+    },
   };
 }
 
@@ -170,6 +175,7 @@ export function buildAgentPayload(project, { knowledgeDocumentId = "__KNOWLEDGE_
         turn_model: "turn_v3",
         turn_eagerness: "normal",
         turn_timeout: 7,
+        silence_end_call_timeout: 30,
         spelling_patience: "auto",
         speculative_turn: true,
         interruption_ignore_terms: ["euh", "hum", "hmm"],
@@ -180,7 +186,7 @@ export function buildAgentPayload(project, { knowledgeDocumentId = "__KNOWLEDGE_
       },
       tts: ttsConfiguration(project),
       conversation: {
-        max_duration_seconds: 600,
+        max_duration_seconds: 180,
         client_events: [
           "audio",
           "interruption",
@@ -188,6 +194,7 @@ export function buildAgentPayload(project, { knowledgeDocumentId = "__KNOWLEDGE_
           "agent_response",
           "agent_response_correction",
           "agent_response_complete",
+          "agent_tool_response",
           "vad_score",
           "ping",
         ],
@@ -314,6 +321,7 @@ export function verifyAgentSnapshot(remote, expected) {
     [actual.turn?.turn_model, expected.conversation_config.turn.turn_model, "turn_model"],
     [actual.turn?.turn_eagerness, expected.conversation_config.turn.turn_eagerness, "turn_eagerness"],
     [actual.turn?.turn_timeout, expected.conversation_config.turn.turn_timeout, "turn_timeout"],
+    [actual.turn?.silence_end_call_timeout, expected.conversation_config.turn.silence_end_call_timeout, "silence_end_call_timeout"],
     [actual.turn?.spelling_patience, expected.conversation_config.turn.spelling_patience, "spelling_patience"],
     [actual.turn?.speculative_turn, expected.conversation_config.turn.speculative_turn, "speculative_turn"],
     [actual.turn?.interruption_ignore_terms, expected.conversation_config.turn.interruption_ignore_terms, "interruption_ignore_terms"],
@@ -321,6 +329,7 @@ export function verifyAgentSnapshot(remote, expected) {
     [actual.turn?.merge_with_default_ignore_terms, true, "merge_default_ignore_terms"],
     [actual.turn?.transcribe_on_disabled_interruptions, true, "transcribe_disabled_interruptions"],
     [actual.turn?.soft_timeout_config?.timeout_seconds, expected.conversation_config.turn.soft_timeout_config.timeout_seconds, "soft_timeout_seconds"],
+    [actual.conversation?.max_duration_seconds, expected.conversation_config.conversation.max_duration_seconds, "max_duration_seconds"],
     [actual.conversation?.client_events, expected.conversation_config.conversation.client_events, "client_events"],
     [actual.vad?.background_voice_detection, true, "background_voice_detection"],
     [actual.agent?.disable_first_message_interruptions, true, "first_message_interruptions_disabled"],
@@ -330,6 +339,10 @@ export function verifyAgentSnapshot(remote, expected) {
     [actual.agent?.prompt?.built_in_tools?.skip_turn?.name, expected.conversation_config.agent.prompt.built_in_tools.skip_turn.name, "skip_turn_name"],
     [actual.agent?.prompt?.built_in_tools?.skip_turn?.description, expected.conversation_config.agent.prompt.built_in_tools.skip_turn.description, "skip_turn_description"],
     [actual.agent?.prompt?.built_in_tools?.skip_turn?.params?.system_tool_type, "skip_turn", "skip_turn_tool"],
+    [actual.agent?.prompt?.built_in_tools?.end_call?.type, expected.conversation_config.agent.prompt.built_in_tools.end_call.type, "end_call_type"],
+    [actual.agent?.prompt?.built_in_tools?.end_call?.name, expected.conversation_config.agent.prompt.built_in_tools.end_call.name, "end_call_name"],
+    [actual.agent?.prompt?.built_in_tools?.end_call?.description, expected.conversation_config.agent.prompt.built_in_tools.end_call.description, "end_call_description"],
+    [actual.agent?.prompt?.built_in_tools?.end_call?.params?.system_tool_type, "end_call", "end_call_tool"],
     [actual.tts?.stability, expected.conversation_config.tts.stability, "tts_stability"],
     [actual.tts?.similarity_boost, expected.conversation_config.tts.similarity_boost, "tts_similarity_boost"],
     [actual.tts?.expressive_mode, true, "expressive_mode"],

@@ -1,5 +1,5 @@
 const TEST_NAME_PREFIX = "SEVESO-FR-";
-const AUDIO_RESILIENCE_GROUPS = new Set(["F", "G"]);
+const AUDIO_RESILIENCE_GROUPS = new Set(["F", "G", "I"]);
 const TERMINAL_RUN_STATUSES = new Set(["passed", "failed", "cancelled"]);
 
 export const ELEVENLABS_SCENARIO_TEST_PREFIX = TEST_NAME_PREFIX;

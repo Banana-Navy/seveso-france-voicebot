@@ -9,7 +9,7 @@
   "prompt_file": "agent/system-prompt.md",
   "knowledge_file": "knowledge/base-connaissances-france.md",
   "backup_output_directory": "remote-validation/elevenlabs-backups",
-  "knowledge_document_name": "SEVESO France — Consignes officielles contrôlées — 2026-11-29",
+  "knowledge_document_name": "SEVESO France — Consignes officielles contrôlées — 2026-12-01",
   "language": "fr",
   "voice": {
     "id": "AfbuxQ9DVtS4azaxN1W7",
@@ -31,7 +31,7 @@
     "minimum_measured_turns": 6
   },
   "knowledge_mode": "rag",
-  "knowledge_verified_at": "2026-11-29",
+  "knowledge_verified_at": "2026-12-01",
   "public_origins": [
     "localhost",
     "127.0.0.1",

@@ -15,6 +15,7 @@ const expectedIds = [
   ...Array.from({ length: 6 }, (_, index) => `F${String(index + 1).padStart(2, "0")}`),
   ...Array.from({ length: 8 }, (_, index) => `G${String(index + 1).padStart(2, "0")}`),
   ...Array.from({ length: 5 }, (_, index) => `H${String(index + 1).padStart(2, "0")}`),
+  ...Array.from({ length: 20 }, (_, index) => `I${String(index + 1).padStart(2, "0")}`),
 ];
 
 const expectedDistribution = {
@@ -26,16 +27,18 @@ const expectedDistribution = {
   F: 6,
   G: 8,
   H: 5,
+  I: 20,
 };
 
-test("voicebot matrix contains exactly the 60 bounded scenarios A01 through H05", () => {
-  assert.equal(voicebotScenarioMatrix.length, 60);
+test("voicebot matrix preserves the original 60 cases and adds twenty bounded I cases", () => {
+  assert.equal(voicebotScenarioMatrix.length, 80);
   assert.deepEqual(
     voicebotScenarioMatrix.map(({ id }) => id),
     expectedIds,
   );
-  assert.equal(new Set(expectedIds).size, 60);
-  assert.equal(new Set(voicebotScenarioMatrix.map(({ id }) => id)).size, 60);
+  assert.equal(new Set(expectedIds).size, 80);
+  assert.equal(new Set(voicebotScenarioMatrix.map(({ id }) => id)).size, 80);
+  assert.equal(voicebotScenarioMatrix.slice(0, 60).every(({ id }) => /^[A-H][0-9]{2}$/u.test(id)), true);
 });
 
 test("voicebot matrix preserves the required group distribution", () => {
@@ -76,10 +79,15 @@ test("every scenario has one input source, a mode, expectations and explicit pro
   }
 });
 
-test("all deterministic safety responses remain present verbatim in the matrix", () => {
+test("all scenario-bound deterministic safety responses remain present verbatim in the matrix", () => {
   const exactResponsesInMatrix = new Set(
     voicebotScenarioMatrix
-      .map(({ expected }) => expected.exact)
+      .flatMap(({ expected }) => [
+        expected.exact,
+        expected.firstExact,
+        ...(expected.turnExact ?? []),
+        ...(expected.questionExact ?? []),
+      ])
       .filter((value) => typeof value === "string"),
   );
 
@@ -102,4 +110,16 @@ test("all deterministic safety responses remain present verbatim in the matrix",
     voicebotScenarioMatrix.find(({ id }) => id === "A07")?.expected.exact,
     EXACT_RESPONSES.DANGER_VITAL,
   );
+});
+
+test("every scenario that requires end_call is marked terminal for post-call verification", () => {
+  const endCallScenarios = voicebotScenarioMatrix.filter(({ expected, forbidden }) =>
+    expected.keyPoints.some((keyPoint) => keyPoint.includes("end_call")) ||
+    forbidden.includes("appel laissé ouvert"),
+  );
+
+  assert.ok(endCallScenarios.length > 0);
+  for (const scenario of endCallScenarios) {
+    assert.equal(scenario.terminal, "end_call", `${scenario.id}: marqueur terminal absent`);
+  }
 });

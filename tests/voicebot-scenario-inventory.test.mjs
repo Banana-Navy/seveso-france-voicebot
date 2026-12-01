@@ -7,7 +7,7 @@ import {
   voicebotScenarioMatrix,
 } from "./voicebot-scenario-matrix.mjs";
 
-test("static scenario inventory is generated from all 60 authoritative scenarios", async () => {
+test("static scenario inventory is generated from all 80 authoritative scenarios", async () => {
   const rendered = renderVoicebotScenarioInventory(
     voicebotScenarioMatrix,
     VOICEBOT_SCENARIO_GROUPS,
@@ -17,7 +17,7 @@ test("static scenario inventory is generated from all 60 authoritative scenarios
     "utf8",
   );
   assert.equal(committed, rendered);
-  assert.equal((rendered.match(/^\| [A-H][0-9]{2} \|/gmu) ?? []).length, 60);
+  assert.equal((rendered.match(/^\| [A-I][0-9]{2} \|/gmu) ?? []).length, 80);
   for (const [group, { label }] of Object.entries(VOICEBOT_SCENARIO_GROUPS)) {
     assert.match(rendered, new RegExp(`\\| ${group} \\| ${label} \\|`, "u"));
   }

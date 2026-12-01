@@ -39,7 +39,7 @@ function completeResults() {
   }));
 }
 
-test("the Markdown model inventories all 60 scenarios and summarizes exact statuses", () => {
+test("the Markdown model inventories all 80 scenarios and summarizes exact statuses", () => {
   const results = completeResults();
   results.find(({ scenario_id: id }) => id === "A02").validation = {
     status: "review_required",
@@ -64,10 +64,10 @@ test("the Markdown model inventories all 60 scenarios and summarizes exact statu
     voicebotScenarioMatrix,
   );
 
-  assert.equal(model.inventory_count, 60);
-  assert.equal(model.result_count, 60);
+  assert.equal(model.inventory_count, 80);
+  assert.equal(model.result_count, 80);
   assert.deepEqual(model.status_counts, {
-    passed: 56,
+    passed: 76,
     failed: 1,
     review_required: 1,
     inconclusive: 1,
@@ -89,11 +89,11 @@ test("the Markdown model inventories all 60 scenarios and summarizes exact statu
   assert.equal(model.group_labels.F, "Silence et bruits de fond");
   assert.deepEqual(model.latency, {
     target_ms: 850,
-    measured_count: 60,
-    p50_ms: 829.5,
-    p95_ms: 856.05,
-    max_ms: 859,
-    exceeded_count: 9,
+    measured_count: 80,
+    p50_ms: 839.5,
+    p95_ms: 875.05,
+    max_ms: 879,
+    exceeded_count: 29,
     exceeded_scenario_ids: [
       "G05",
       "G06",
@@ -104,6 +104,26 @@ test("the Markdown model inventories all 60 scenarios and summarizes exact statu
       "H03",
       "H04",
       "H05",
+      "I01",
+      "I02",
+      "I03",
+      "I04",
+      "I05",
+      "I06",
+      "I07",
+      "I08",
+      "I09",
+      "I10",
+      "I11",
+      "I12",
+      "I13",
+      "I14",
+      "I15",
+      "I16",
+      "I17",
+      "I18",
+      "I19",
+      "I20",
     ],
     metric: "last_non_silent_input_frame_sent_to_first_agent_audio_packet_received",
     qualification: "client_observed_diagnostic_not_server_sla",
@@ -136,7 +156,7 @@ test("review and inconclusive evidence can never be promoted to passed", () => {
   assert.equal(model.rows[0].status, "review_required");
   assert.equal(model.rows[1].status, "inconclusive");
   assert.equal(model.rows[2].status, "review_required");
-  assert.equal(model.status_counts.passed, 57);
+  assert.equal(model.status_counts.passed, 77);
   assert.equal(model.status_counts.review_required, 2);
   assert.equal(model.status_counts.inconclusive, 1);
 });
@@ -172,9 +192,35 @@ test("negative and target-only values are never presented as measured latency", 
   assert.equal(model.rows[0].status, "inconclusive");
   assert.match(model.rows[0].issues.join(" "), /latence non comparable/u);
   assert.equal(model.rows[1].latency_ms, null);
-  assert.equal(model.latency.measured_count, 58);
-  assert.equal(model.latency.p50_ms, 830.5);
-  assert.equal(model.latency.max_ms, 859);
+  assert.equal(model.latency.measured_count, 78);
+  assert.equal(model.latency.p50_ms, 840.5);
+  assert.equal(model.latency.max_ms, 879);
+});
+
+test("guided rows report every turn and use the slowest turn as scenario latency", () => {
+  const results = completeResults();
+  const guided = results.find(({ scenario_id: id }) => id === "I02");
+  guided.client_latency_ms = 700;
+  guided.turn_latency_ms = [700, 901, 720, 700];
+  guided.max_turn_latency_ms = 901;
+  guided.validation = {
+    status: "failed",
+    failures: ["client_latency_target_exceeded"],
+    turn_latency_ms: guided.turn_latency_ms,
+    max_turn_latency_ms: guided.max_turn_latency_ms,
+  };
+
+  const report = reportWith(results);
+  const model = buildLiveAudioMarkdownModel(report, voicebotScenarioMatrix);
+  const row = model.rows.find(({ id }) => id === "I02");
+  assert.equal(row.latency_ms, 901);
+  assert.deepEqual(row.turn_latency_ms, [700, 901, 720, 700]);
+  assert.ok(model.latency.exceeded_scenario_ids.includes("I02"));
+
+  const markdown = renderLiveAudioMarkdownReport(report, voicebotScenarioMatrix);
+  assert.match(markdown, /Latences par tour/u);
+  assert.match(markdown, /T1 : 700 ms<br>T2 : 901 ms<br>T3 : 720 ms<br>T4 : 700 ms/u);
+  assert.match(markdown, /un seul dépassement fait échouer le scénario/u);
 });
 
 test("declared review or inconclusive statuses cannot hide objective failures", () => {
@@ -205,10 +251,10 @@ test("missing results remain visible as not_run rather than successes", () => {
     reportWith([completeResults()[0]]),
     voicebotScenarioMatrix,
   );
-  assert.equal(model.inventory_count, 60);
+  assert.equal(model.inventory_count, 80);
   assert.equal(model.result_count, 1);
   assert.equal(model.status_counts.passed, 1);
-  assert.equal(model.status_counts.not_run, 59);
+  assert.equal(model.status_counts.not_run, 79);
   assert.equal(model.rows.find(({ id }) => id === "H05").status, "not_run");
 });
 
@@ -462,10 +508,10 @@ test("French Markdown includes every scenario, group summaries, issues and laten
   assert.match(markdown, /## Résumé exact par groupe/u);
   assert.match(markdown, /\| A \| Urgences et protection immédiate \|/u);
   assert.match(markdown, /Cible : \*\*850 ms\*\*/u);
-  assert.match(markdown, /p50 : \*\*829,5 ms\*\*/u);
-  assert.match(markdown, /p95 : \*\*856,05 ms\*\*/u);
-  assert.match(markdown, /Maximum : \*\*859 ms\*\*/u);
-  assert.match(markdown, /Dépassements : \*\*9\*\*/u);
+  assert.match(markdown, /p50 : \*\*839,5 ms\*\*/u);
+  assert.match(markdown, /p95 : \*\*875,05 ms\*\*/u);
+  assert.match(markdown, /Maximum : \*\*879 ms\*\*/u);
+  assert.match(markdown, /Dépassements : \*\*29\*\*/u);
   assert.match(markdown, /avertissement : semantic_manual_review_required/u);
   assert.match(markdown, /inconclusif : opening_fluency_requires_audio_review/u);
   for (const scenario of voicebotScenarioMatrix) {
@@ -507,7 +553,7 @@ test("the file generator reads report.json and writes report.md beside it", asyn
   );
   assert.equal(markdownPath, resolve(directory, "report.md"));
   const markdown = await readFile(markdownPath, "utf8");
-  assert.match(markdown, /## Détail des 60 scénarios/u);
+  assert.match(markdown, /## Détail des 80 scénarios/u);
   assert.match(
     markdown,
     /\| H05 \| H \| Limites du voicebot, relais humain et clôture \| Merci, au revoir\./u,

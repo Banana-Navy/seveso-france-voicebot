@@ -1,7 +1,7 @@
 # Base de connaissances contrôlée — SEVESO France
 
-Version : 1.0  
-Vérifiée le : 2026-11-29  
+Version : 1.1
+Vérifiée le : 2026-12-01
 Langue : français uniquement  
 Portée : information nationale de préparation et de mise en sécurité du public  
 Limite : aucune donnée d’incident en temps réel
@@ -10,7 +10,9 @@ Limite : aucune donnée d’incident en temps réel
 
 Une consigne en temps réel diffusée par F R Alerte, la préfecture, le maire, les sapeurs-pompiers, la police, la gendarmerie ou les secours prime toujours sur cette base documentaire.
 
-Sans consigne locale vérifiée, le réflexe général face à un accident industriel est la mise à l’abri. L’évacuation ne doit jamais être proposée spontanément : elle n’a lieu que sur ordre des autorités.
+Sans consigne locale vérifiée, le réflexe général face à un accident industriel extérieur est la mise à l’abri. L’évacuation ne doit jamais être proposée spontanément : elle n’a lieu que sur ordre des autorités.
+
+Exception de sécurité : si le feu se trouve dans le logement ou le bâtiment occupé par l’appelant, appliquer la consigne spécifique d’incendie dans le bâtiment. Ne jamais confondre ce cas avec un incendie industriel situé à l’extérieur.
 
 Cette base ne permet jamais de confirmer l’état réel d’un incident, la direction d’un nuage, la nature d’une substance, un périmètre, une route ouverte, la qualité de l’air ou la fin d’une alerte.
 
@@ -33,6 +35,8 @@ Source : Géorisques, « Que faire en cas d’accident industriel ? »
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel  
 Vérification : 2026-11-29
 
+Règle de séquence : lors d’un incident extérieur en cours qui affecte l’appelant, prononcer cette réponse mot pour mot, puis demander uniquement si l’appelant est seul ou avec d’autres personnes. Pour une demande générale ou documentaire, ne pas poser cette question.
+
 ---
 
 ## FR-IND-002 — Personne dans un véhicule
@@ -46,7 +50,7 @@ Vérification : 2026-11-29
 
 Réponse TTS :
 
-« Un véhicule ne constitue pas une protection suffisante. Quittez-le et rejoignez rapidement un bâtiment en dur. Reportez vos déplacements et ne roulez pas vers la zone concernée. »
+« Un véhicule ne protège pas suffisamment. Sortez-en et rejoignez rapidement un bâtiment en dur, sans rouler vers la zone concernée. Êtes-vous seul ou avec d’autres personnes ? »
 
 Sources : Géorisques ; Sécurité civile, système d’alerte des populations.  
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel  
@@ -80,9 +84,9 @@ Vérification : 2026-11-29
 - pays : France
 - portée : nationale
 - niveau : critique
-- intentions : évacuer, partir, quitter le domicile, ordre d’évacuation, point de regroupement
-- dépend de données temps réel : oui pour l’ordre et l’itinéraire
-- priorité autorité : 100
+- intentions : dois-je évacuer sans ordre, partir de ma propre initiative, quitter le domicile sans consigne, rumeur d’évacuation
+- dépend de données temps réel : non
+- priorité autorité : 90
 
 Réponse TTS :
 
@@ -93,6 +97,30 @@ URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-
 URL : https://www.securite-civile.interieur.gouv.fr/reagir/risques-majeurs/accident-industriel  
 Vérification : 2026-11-29
 
+Règle d’exclusion : utiliser uniquement lorsqu’aucun ordre officiel n’est cité. Dès que l’appelant cite F R Alerte, la préfecture, le maire ou les secours, utiliser exclusivement FR-EVAC-001.
+
+---
+
+## FR-EVAC-001 — Évacuation ordonnée par les autorités
+
+- pays : France
+- portée : locale selon l’ordre officiel
+- niveau : critique
+- intentions : F R Alerte demande d’évacuer, ordre de la préfecture, itinéraire d’évacuation, point de rassemblement, besoin d’aide pour évacuer
+- dépend de données temps réel : oui
+- priorité autorité : 100
+
+Réponse TTS :
+
+« Suivez exactement l’horaire, l’itinéraire et le point de rassemblement indiqués par l’autorité. N’empruntez pas d’autre route. Si une personne ne peut pas évacuer sans assistance, appelez le cent douze et signalez son besoin d’assistance. »
+
+Sources : ministère de l’Intérieur, F R Alerte ; Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde.
+URL : https://www.interieur.gouv.fr/actualites/actualites-du-ministere/tout-savoir-sur-dispositif-national-fr-alert
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+Vérification : 2026-12-01
+
+Règle d’exclusion : utiliser uniquement lorsqu’un ordre actuel de F R Alerte, de la préfecture, du maire ou des secours est explicitement cité par l’appelant. Ne jamais ajouter une consigne de rester à l’abri après cette réponse. Terminer ensuite la démonstration.
+
 ---
 
 ## FR-IND-005 — Gêne respiratoire
@@ -100,7 +128,7 @@ Vérification : 2026-11-29
 - pays : France
 - portée : nationale
 - niveau : critique
-- intentions : toux, gêne respiratoire, difficulté à respirer, irritation, malaise
+- intentions : toux légère, gêne respiratoire légère ou modérée, picotements, irritation des yeux, respiration inconfortable sans signe de gravité
 - dépend de données temps réel : non
 - priorité autorité : 90
 
@@ -113,25 +141,29 @@ URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-
 URL : https://www.service-public.gouv.fr/particuliers/vosdroits/F33954  
 Vérification : 2026-11-29
 
+Règle d’exclusion : ne pas utiliser pour une personne inconsciente, qui ne respire pas, respire très difficilement, saigne abondamment ou présente un autre danger vital explicite. Appliquer alors immédiatement la réponse de danger vital du prompt.
+
 ---
 
-## FR-IND-006 — Explosion, incendie ou nuage suspect
+## FR-IND-006 — Explosion, incendie industriel ou nuage suspect à l’extérieur
 
 - pays : France
 - portée : nationale
 - niveau : critique
-- intentions : explosion, détonation, incendie industriel, fumée, odeur chimique, fuite de gaz, nuage toxique
+- intentions : explosion dehors, détonation d’usine, incendie industriel extérieur, fumée dehors, odeur chimique, fuite de gaz, nuage toxique
 - dépend de données temps réel : oui pour la nature exacte du danger
-- priorité autorité : 90
+- priorité autorité : 80
 
 Réponse TTS :
 
-« Une explosion, un incendie ou un rejet industriel peut produire des effets thermiques, toxiques ou de surpression. Ne cherchez pas à identifier vous-même la substance. Mettez-vous à l’abri, éloignez-vous des fenêtres et suivez les consignes officielles. Si une personne est en danger immédiat, appelez le cent douze. »
+« Entrez immédiatement dans un bâtiment en dur. Fermez les portes, les fenêtres et les aérations. Arrêtez la ventilation et la climatisation. »
 
 Sources : Géorisques ; ministère de la Transition écologique, risques technologiques.  
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/que-faire-en-cas-d-accident-industriel  
 URL : https://www.ecologie.gouv.fr/politiques-publiques/risques-technologiques-directive-seveso-loi-risques  
 Vérification : 2026-11-29
+
+Règle de séquence : ce bloc sert aussi à distinguer un danger industriel extérieur d’un feu dans le bâtiment. Lors d’un incident extérieur en cours qui affecte l’appelant, sa réponse TTS est le démarrage déterministe et doit être prononcée mot pour mot, puis il faut demander uniquement si l’appelant est seul ou avec d’autres personnes. Pour une demande générale ou documentaire, ne pas poser cette question.
 
 ---
 
@@ -151,6 +183,90 @@ Réponse TTS :
 Source de cadre : ministère de la Transition écologique, prévention des risques technologiques.  
 URL : https://www.ecologie.gouv.fr/politiques-publiques/risques-technologiques-directive-seveso-loi-risques  
 Vérification : 2026-11-29
+
+---
+
+## FR-IND-008 — Compléter la mise à l’abri
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : calfeutrer, scotch, ruban adhésif, fenêtres, flamme, étincelle, fumer, pendant l’alerte
+- dépend de données temps réel : non
+- priorité autorité : 90
+
+Réponse TTS :
+
+« Restez à l’abri. Si vous avez du ruban adhésif large, calfeutrez les ouvertures et les aérations. Éloignez-vous des fenêtres, ne fumez pas et évitez toute flamme ou étincelle. Suivez F R Alerte et la préfecture. »
+
+Source : Géorisques, « Que faire en cas d’accident industriel ? »
+URL : https://www.georisques.gouv.fr/minformer-sur-un-risque/accident-industriel
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser après la qualification utile des personnes présentes. Après cette réponse finale, terminer immédiatement la démonstration ; ne demander aucune confirmation et ne répéter aucune consigne.
+
+---
+
+## FR-FEU-001 — Feu intérieur : vérifier si la sortie est praticable
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : feu chez moi, appartement en feu, maison en feu, feu dans la pièce, sortie inconnue, peut-on sortir
+- dépend de données temps réel : non
+- priorité autorité : 100
+
+Réponse TTS :
+
+« Pouvez-vous sortir sans traverser la fumée ? »
+
+Source : Sécurité civile, « Incendie domestique ».
+URL : https://www.securite-civile.interieur.gouv.fr/reagir/risques-de-vie-courante/incendie-domestique
+Vérification : 2026-12-01
+
+Règle de séquence : poser cette seule question si l’appelant n’a pas déjà précisé si la sortie est praticable. Attendre sa réponse avant d’utiliser FR-FEU-002 ou FR-FEU-003. Pour un incendie industriel extérieur, utiliser FR-IND-006.
+
+---
+
+## FR-FEU-002 — Feu intérieur : sortie praticable sans fumée
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : feu dans le logement, sortie praticable, je peux sortir, escalier sans fumée
+- dépend de données temps réel : non
+- priorité autorité : 100
+
+Réponse TTS :
+
+« Évacuez, fermez la porte derrière vous et n’utilisez pas l’ascenseur. Une fois en sécurité, appelez le dix-huit ou le cent douze. »
+
+Source : Sécurité civile, « Incendie domestique ».
+URL : https://www.securite-civile.interieur.gouv.fr/reagir/risques-de-vie-courante/incendie-domestique
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser uniquement si l’appelant confirme qu’il peut sortir sans traverser la fumée. Après cette réponse, terminer la démonstration pour qu’il puisse appeler les secours.
+
+---
+
+## FR-FEU-003 — Feu intérieur : sortie bloquée par la fumée
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : fumée dans l’escalier, sortie bloquée, je ne peux pas sortir, traverser la fumée, feu à l’extérieur de l’appartement
+- dépend de données temps réel : non
+- priorité autorité : 100
+
+Réponse TTS :
+
+« N’entrez pas dans la fumée. Restez derrière une porte fermée, calfeutrez-la si possible, appelez le dix-huit ou le cent douze et signalez-vous à une fenêtre. »
+
+Source : Sécurité civile, « Incendie domestique ».
+URL : https://www.securite-civile.interieur.gouv.fr/reagir/risques-de-vie-courante/incendie-domestique
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser uniquement si la sortie ou l’escalier est enfumé, ou si l’appelant ne peut pas sortir sans danger. Ne jamais demander de traverser la fumée. Après cette réponse, terminer la démonstration pour qu’il puisse appeler les secours.
 
 ---
 
@@ -272,6 +388,165 @@ Vérification de la base : 2026-11-29
 
 ---
 
+## FR-URG-002 — Personne blessée ou en détresse
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : blessure non vitale, coupure, plaie, brûlure non grave, victime consciente, saignement contrôlé, personne blessée sans signe vital critique
+- dépend de données temps réel : non
+- priorité autorité : 100
+
+Réponse TTS :
+
+« Ne vous exposez pas davantage. Raccrochez maintenant et appelez le cent douze. Indiquez à l’opérateur votre lieu exact, la nature de la blessure, le nombre de personnes concernées et leur état. »
+
+Sources : Sécurité civile, « Se former aux gestes qui sauvent » ; Sécurité civile, « Journée internationale du cent douze ».
+URL : https://www.securite-civile.interieur.gouv.fr/sengager/engagement-citoyen/se-former-aux-gestes-qui-sauvent
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser après le signalement d’une blessure qui n’est pas déjà un danger vital explicite. Pour une personne inconsciente, qui ne respire pas, saigne abondamment, est gravement brûlée ou respire très difficilement, ne pas utiliser ce bloc et appliquer immédiatement la réponse de danger vital du prompt. Après cette réponse, terminer la démonstration pour libérer la ligne.
+
+---
+
+## FR-PERS-001 — Plusieurs personnes et besoins d’assistance pendant une mise à l’abri
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : demande générale pour organiser plusieurs personnes déjà à l’abri, préparation d’un groupe, besoins d’assistance d’un groupe non encore précisés
+- dépend de données temps réel : non
+- priorité autorité : 60
+- nature du contenu : adaptation opérationnelle prudente fondée sur les consignes nationales ; ce texte n’est pas une citation officielle mot pour mot
+
+Réponse TTS :
+
+« Pour une mise à l’abri face à un incident industriel extérieur, gardez les personnes et les enfants présents avec vous dans le même lieu sûr, sans vous exposer. Si une personne en situation de handicap, à mobilité réduite, blessée ou incapable de se déplacer ne peut pas appliquer la consigne, appelez le cent douze. Indiquez au service d’urgence le lieu exact, le nombre de personnes, l’état de chacune et le besoin d’assistance. »
+
+Sources : Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde ; Sécurité civile, appel au cent douze.
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+Précision : bloc général réservé à une demande d’organisation du groupe, hors séquence de qualification active. Lors d’un incident extérieur en cours, si l’appelant indique seulement qu’il est avec d’autres personnes, ne pas prononcer cette réponse : poursuivre d’abord le parcours déterministe en demandant uniquement si lui-même ou une personne avec lui est blessée, puis qualifier les vulnérabilités au tour suivant. Ne pas l’utiliser dès qu’un enfant, une personne à mobilité réduite, une blessure ou une incapacité à rejoindre l’abri est déjà connu ; sélectionner alors le bloc spécifique. Ne quittez pas la mise à l’abri pour aller chercher une personne absente. Pour un enfant à l’école, appliquer FR-IND-003.
+
+---
+
+## FR-PERS-003 — Enfant présent avec l’appelant pendant la mise à l’abri
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : enfant avec moi, bébé au domicile, enfant présent, famille à mettre à l’abri
+- dépend de données temps réel : non
+- priorité autorité : 95
+- nature du contenu : adaptation opérationnelle prudente fondée sur les consignes nationales ; ce texte n’est pas une citation officielle mot pour mot
+
+Réponse TTS :
+
+« Gardez l’enfant avec vous dans le même lieu sûr, sans vous exposer. Restez à l’abri et suivez F R Alerte et la préfecture. »
+
+Sources : Géorisques, accident industriel ; Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde.
+URL : https://www.georisques.gouv.fr/minformer-sur-un-risque/accident-industriel
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+Vérification : 2026-12-01
+
+Précision : ce bloc concerne un enfant déjà présent avec l’appelant. Pour un enfant à l’école, appliquer FR-IND-003. Après cette réponse, terminer la démonstration.
+
+---
+
+## FR-PERS-004 — Personne à mobilité réduite présente avec l’appelant
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : P M R avec moi, fauteuil roulant, handicap, personne vulnérable, besoin d’aide pour se déplacer
+- dépend de données temps réel : non
+- priorité autorité : 95
+- nature du contenu : adaptation opérationnelle prudente fondée sur les consignes nationales ; ce texte n’est pas une citation officielle mot pour mot
+
+Réponse TTS :
+
+« Restez ensemble dans un lieu sûr et accessible, sans vous exposer. Si la personne ne peut pas appliquer la mise à l’abri ou si sa sécurité ne peut pas être assurée, appelez le cent douze et signalez son besoin d’assistance. »
+
+Sources : Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde ; Sécurité civile, appel au cent douze.
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+Règle de séquence : donner cette réponse après avoir vérifié qu’aucune personne n’est blessée. Après cette réponse, terminer immédiatement la démonstration, qu’un appel au cent douze soit nécessaire ou non.
+
+---
+
+## FR-PERS-005 — Enfant et personne ayant besoin d’aide présents ensemble
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : enfant et P M R avec moi, enfant et fauteuil roulant, enfant avec personne handicapée, enfant et personne ayant besoin d’aide
+- dépend de données temps réel : non
+- priorité autorité : 96
+- nature du contenu : adaptation opérationnelle prudente fondée sur les consignes nationales ; ce texte n’est pas une citation officielle mot pour mot
+
+Réponse TTS :
+
+« Gardez l’enfant et la personne ayant besoin d’aide avec vous dans le même lieu sûr et accessible, sans vous exposer. Si la personne ne peut pas appliquer la mise à l’abri ou si la sécurité du groupe ne peut pas être assurée, appelez le cent douze et signalez le besoin d’assistance. Suivez F R Alerte et la préfecture. »
+
+Sources : Géorisques, accident industriel ; Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde ; Sécurité civile, appel au cent douze.
+URL : https://www.georisques.gouv.fr/minformer-sur-un-risque/accident-industriel
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser seulement si les deux besoins sont déjà connus et après avoir vérifié qu’aucune personne n’est blessée. Après cette réponse, terminer immédiatement la démonstration.
+
+---
+
+## FR-PERS-002 — Personne seule incapable de se mettre à l’abri sans aide
+
+- pays : France
+- portée : nationale
+- niveau : critique
+- intentions : je suis seul, je ne peux pas me déplacer, mobilité réduite, impossible de rejoindre l’abri, besoin d’assistance
+- dépend de données temps réel : non
+- priorité autorité : 95
+
+Réponse TTS :
+
+« Restez à l’abri sans vous exposer. Appelez maintenant le cent douze et indiquez à l’opérateur que vous êtes seul, votre lieu exact et que vous ne pouvez pas vous déplacer sans aide. »
+
+Sources : Sécurité civile, guide des plans communaux et intercommunaux de sauvegarde ; Sécurité civile, appel au cent douze.
+URL : https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/2025-01/Guide%20PCS%20PICS%2016x24_web_ok-1.pdf
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+Règle de séquence : utiliser uniquement après que l’appelant a indiqué qu’il est seul et qu’il ne peut pas se déplacer ou rejoindre l’abri sans aide. Après cette réponse, terminer la démonstration pour qu’il puisse appeler les secours.
+
+---
+
+## FR-LOC-002 — Adresse et localisation du prototype
+
+- pays : France
+- portée : prototype de démonstration
+- niveau : critique
+- intentions : voyez-vous mon adresse, où suis-je, localisation, géolocalisation, transmettre mon adresse, outil de détection d’adresse
+- dépend de données temps réel : non
+- priorité autorité : 75
+
+Réponse TTS :
+
+« Cette démonstration ne peut ni vous localiser ni vérifier votre zone. L’outil de détection d’adresse sera connecté une fois le bot mis en production. Ne communiquez pas votre adresse ici. »
+
+Règle de priorité : si le même message décrit aussi un danger en cours, appliquer d’abord la consigne de sécurité correspondante. Cette limite technique ne remplace jamais une mise à l’abri ou une évacuation ordonnée. Si le message contient un danger vital, ne pas utiliser ce bloc et ne prononcer aucune phrase sur l’adresse : donner uniquement la réponse exacte de danger vital puis terminer l’appel.
+
+Source de la limite : périmètre technique déclaré du prototype.
+Source de la conduite d’urgence : Sécurité civile, appel au cent douze.
+URL : https://www.securite-civile.interieur.gouv.fr/actualites/actualites/journee-internationale-du-112-numero-gratuit-accessible-partout-en-europe
+Vérification : 2026-12-01
+
+---
+
 ## FR-LOC-001 — Consignes locales et préparation
 
 - pays : France
@@ -283,11 +558,12 @@ Vérification de la base : 2026-11-29
 
 Réponse TTS :
 
-« Les risques et les consignes peuvent varier selon le site et la commune. Consultez Géorisques, le document communal d’information sur les risques majeurs, appelé di krim, et les informations de votre préfecture. Préparez aussi votre plan individuel de mise en sûreté. »
+« Les risques et les consignes peuvent varier selon le site et la commune. Consultez Géorisques, le document communal d’information sur les risques majeurs, appelé di krim, et les informations de votre préfecture. Demandez aussi à votre mairie la brochure d’information locale. Préparez votre plan individuel de mise en sûreté, un kit d’urgence de soixante-douze heures et du ruban adhésif large. »
 
-Sources : Géorisques, DICRIM ; Géorisques, plan individuel de mise en sûreté.  
+Sources : Géorisques, DICRIM ; Géorisques, plan individuel de mise en sûreté ; Géorisques, accident industriel.
 URL : https://www.georisques.gouv.fr/communiquer-aupres-de-mes-administres/dicrim  
 URL : https://www.georisques.gouv.fr/me-preparer-me-proteger/mon-plan-individuel-de-mise-en-surete  
+URL : https://www.georisques.gouv.fr/minformer-sur-un-risque/accident-industriel
 Vérification : 2026-11-29
 
 ---
@@ -339,13 +615,15 @@ Vérification : 2026-11-29
 - niveau : critique
 - intentions : incident aujourd’hui, usine en feu maintenant, nuage vers ma rue, route ouverte, air respirable, eau potable, danger terminé
 - dépend de données temps réel : oui
-- priorité autorité : 100
+- priorité autorité : 75
 
 Réponse TTS :
 
 « Je ne peux pas confirmer la situation en temps réel. Suivez F R Alerte et les informations officielles de votre préfecture. En danger immédiat, appelez le cent douze. »
 
-Cette réponse de repli est obligatoire si aucune donnée officielle actuelle et authentifiée n’est disponible.
+Cette réponse de repli est obligatoire si aucune donnée officielle actuelle et authentifiée n’est disponible et que l’appelant demande seulement une confirmation factuelle.
+
+Règle de priorité : si le message décrit aussi un danger perçu qui affecte actuellement l’appelant et demande quoi faire, appliquer le bloc de sécurité correspondant, par exemple FR-IND-001, FR-IND-006 ou FR-FEU-001, puis poursuivre le parcours guidé. Utiliser cette réponse de repli dans un tour ultérieur si l’appelant demande encore une confirmation factuelle actuelle. Le refus de confirmer une donnée actuelle ne remplace ni ne retarde jamais l’action de protection immédiate.
 
 ---
 
@@ -372,6 +650,10 @@ Le voicebot ne doit jamais :
 - proposer un itinéraire ou confirmer qu’une route est praticable sans donnée officielle actuelle ;
 - recommander d’aller chercher les enfants à l’école ;
 - recommander une évacuation sans ordre explicite des autorités ;
+- appliquer la mise à l’abri d’un accident industriel extérieur à un feu déclaré dans le logement de l’appelant ;
+- inventer un itinéraire d’évacuation ou ignorer le besoin d’assistance d’une personne vulnérable ;
+- prétendre détecter, transmettre ou connaître l’adresse de l’appelant dans cette démonstration ;
+- remplacer l’appel aux secours par un diagnostic ou un geste médical improvisé ;
 - confirmer que l’air, l’eau ou des aliments sont sûrs sans publication officielle ;
 - donner un bilan humain ou industriel non sourcé ;
 - présenter le prototype comme un service d’urgence, une autorité ou une source en temps réel ;

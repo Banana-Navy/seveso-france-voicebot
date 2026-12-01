@@ -14,6 +14,7 @@ const rendered = renderVoicebotScenarioInventory(
   voicebotScenarioMatrix,
   VOICEBOT_SCENARIO_GROUPS,
 );
+const scenarioCount = voicebotScenarioMatrix.length;
 const argument = process.argv[2] ?? "--stdout";
 
 if (argument === "--write") {
@@ -24,7 +25,7 @@ if (argument === "--write") {
   if (current !== rendered) {
     throw new Error("docs/scenario-inventory.md est désynchronisé de la matrice.");
   }
-  process.stdout.write("Inventaire synchronisé : 60 scénarios.\n");
+  process.stdout.write(`Inventaire synchronisé : ${scenarioCount} scénarios.\n`);
 } else if (argument === "--stdout") {
   process.stdout.write(rendered);
 } else {

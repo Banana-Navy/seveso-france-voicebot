@@ -486,7 +486,7 @@ main {
   height: 100%;
   max-width: none;
   object-fit: cover;
-  object-position: 60% center;
+  object-position: 70% center;
 }
 
 .hero-visual::after {
@@ -2054,7 +2054,7 @@ main {
   .device-features {
     grid-column: 1 / -1;
     display: grid;
-    padding: 26px 34px;
+    padding: 26px var(--page-gutter);
     grid-template-columns: repeat(3, 1fr);
     gap: 24px;
   }

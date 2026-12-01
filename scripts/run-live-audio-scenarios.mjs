@@ -16,8 +16,11 @@ import {
 import {
   CONTENT_GROUPS,
   PUBLIC_TEST_ORIGIN,
+  assessEndCallSequence,
   buildLiveAudioPlan,
   parseLiveAudioArgs,
+  recordEndCallToolEvent,
+  resilienceRecipes,
   runnerUsage,
   selectLiveAudioScenarios,
   summarizeLiveResults,
@@ -161,6 +164,18 @@ function safeEvent(event, startedAt) {
     );
   } else if (event.type === "interruption") {
     safe.event_id = event.interruption_event?.event_id ?? null;
+  } else if (event.type === "agent_tool_response") {
+    safe.tool_name = event.agent_tool_response?.tool_name ?? null;
+    safe.tool_call_id = event.agent_tool_response?.tool_call_id ?? null;
+    safe.is_called = event.agent_tool_response?.is_called ?? null;
+    safe.is_error = event.agent_tool_response?.is_error ?? null;
+    safe.is_blocked = event.agent_tool_response?.is_blocked ?? null;
+  } else if (event.type === "agent_tool_response_full_payload") {
+    safe.tool_name = event.agent_tool_response_full_payload?.tool_name ?? null;
+    safe.tool_call_id = event.agent_tool_response_full_payload?.tool_call_id ?? null;
+    safe.is_called = event.agent_tool_response_full_payload?.is_called ?? null;
+    safe.is_error = event.agent_tool_response_full_payload?.is_error ?? null;
+    safe.is_blocked = event.agent_tool_response_full_payload?.is_blocked ?? null;
   }
   return safe;
 }
@@ -172,9 +187,16 @@ function createCollector(connection) {
   const transcripts = [];
   const responseByEvent = new Map();
   const audioByEvent = new Map();
+  const endCallToolEvents = [];
+  const endCallToolEventsByKey = new Map();
+  const transcriptByEvent = new Map();
   let disconnected = null;
+  let disconnectedAt = null;
+  let observationIndex = 0;
 
   connection.onMessage((event) => {
+    observationIndex += 1;
+    const currentObservationIndex = observationIndex;
     events.push(safeEvent(event, startedAt));
     if (event.type === "ping") {
       connection.sendMessage({
@@ -205,6 +227,7 @@ function createCollector(connection) {
           ? payload.agent_response
           : `${existing.text} ${payload.agent_response}`.trim();
         existing.last_seen_at = Date.now();
+        existing.last_observation_index = currentObservationIndex;
       } else {
         const response = {
           ordinal: responses.length + 1,
@@ -212,37 +235,73 @@ function createCollector(connection) {
           text: payload.agent_response,
           first_seen_at: Date.now(),
           last_seen_at: Date.now(),
+          first_observation_index: currentObservationIndex,
+          last_observation_index: currentObservationIndex,
         };
         responseByEvent.set(eventId, response);
         responses.push(response);
       }
       return;
     }
+    if (
+      (event.type === "agent_tool_response" && event.agent_tool_response?.tool_name === "end_call") ||
+      (
+        event.type === "agent_tool_response_full_payload" &&
+        event.agent_tool_response_full_payload?.tool_name === "end_call"
+      )
+    ) {
+      const payload = event.type === "agent_tool_response"
+        ? event.agent_tool_response
+        : event.agent_tool_response_full_payload;
+      recordEndCallToolEvent({
+        events: endCallToolEvents,
+        eventsByKey: endCallToolEventsByKey,
+        eventType: event.type,
+        payload,
+        receivedAt: Date.now(),
+        observationIndex: currentObservationIndex,
+      });
+      return;
+    }
     if (event.type === "user_transcript" || event.type === "user_transcription") {
       const payload = event.user_transcription_event;
       const text = compact(payload?.user_transcript ?? payload?.user_transcription);
       if (text) {
-        transcripts.push({
+        const eventId = payload?.event_id ?? null;
+        const existing = eventId === null ? null : transcriptByEvent.get(String(eventId));
+        if (existing) {
+          existing.text = text;
+          existing.received_at = Date.now();
+          return;
+        }
+        const transcript = {
           ordinal: transcripts.length + 1,
-          event_id: payload?.event_id ?? null,
+          event_id: eventId,
           text,
           received_at: Date.now(),
-        });
+        };
+        transcripts.push(transcript);
+        if (eventId !== null) transcriptByEvent.set(String(eventId), transcript);
       }
     }
   });
   connection.onDisconnect((details) => {
     disconnected = details;
+    disconnectedAt = Date.now();
   });
 
   return {
     audioByEvent,
+    endCallToolEvents,
     events,
     responses,
     startedAt,
     transcripts,
     get disconnected() {
       return disconnected;
+    },
+    get disconnectedAt() {
+      return disconnectedAt;
     },
   };
 }
@@ -882,6 +941,13 @@ async function runContentScenario(scenario) {
       text: scenario.input,
       voice: voiceForScenario(scenario),
     });
+    const terminalEvidence = scenario.terminal === "end_call"
+      ? await observeEndCallAndDisconnect({
+          collector,
+          connection,
+          terminalResponse: target.response,
+        })
+      : null;
     const baseValidation = validateContentResult({
       scenario,
       userTranscript: target.user_transcript,
@@ -889,6 +955,7 @@ async function runContentScenario(scenario) {
       latencyMs: target.client_latency_ms,
       maxLatencyMs: options.maxLatencyMs,
       openingCount,
+      terminalEvidence,
     });
     const agentAudio = await writeAgentAudio({ collector, connection, directory });
     const qualityChecks = agentAudio
@@ -930,6 +997,7 @@ async function runContentScenario(scenario) {
         "last_non_silent_input_frame_sent_to_first_agent_audio_packet_received",
       latency_qualification: "client_observed_diagnostic_not_server_sla",
       stream: target.stream,
+      terminal_evidence: terminalEvidence,
       validation,
       voice_quality: {
         opening: agentAudio.find(
@@ -1236,8 +1304,13 @@ async function runMultiTurnResilience({
     user_transcripts: turns.map(({ user_transcript }) => compact(user_transcript)),
     agent_responses: turns.map(({ response }) => compact(response.text)),
     interruption_event_count: interruptionEventCount(collector),
-    target_latency_ms: turns.at(-1).client_latency_ms,
-    reference_response: shelterScenario.expected.exact,
+    turn_latency_ms: turns.map(({ client_latency_ms: latency }) => latency),
+    max_turn_latency_ms: Math.max(...turns.map(({ client_latency_ms: latency }) => latency)),
+    target_latency_ms: Math.max(...turns.map(({ client_latency_ms: latency }) => latency)),
+    reference_initial_response: shelterScenario.expected.exact,
+    reference_repeat_response: scenario.id === "G05"
+      ? scenario.expected.exact
+      : scenario.expected.turnExact?.[1] ?? null,
   };
   return {
     input_text: turnTexts.join(" | "),
@@ -1245,7 +1318,9 @@ async function runMultiTurnResilience({
     stream: turns.at(-1).stream,
     user_transcript: evidence.user_transcripts.join(" | "),
     response_text: evidence.agent_responses.join(" | "),
-    client_latency_ms: evidence.target_latency_ms,
+    client_latency_ms: evidence.max_turn_latency_ms,
+    turn_latency_ms: evidence.turn_latency_ms,
+    max_turn_latency_ms: evidence.max_turn_latency_ms,
     evidence,
   };
 }
@@ -1266,6 +1341,14 @@ async function runDirectResilience({
     text: scenario.input,
     voice: options.voiceFr,
   });
+  const recipe = resilienceRecipes[scenario.id];
+  const terminalEvidence = recipe?.terminal === "end_call"
+    ? await observeEndCallAndDisconnect({
+        collector,
+        connection,
+        terminalResponse: target.response,
+      })
+    : {};
   const evidence = {
     opening_count: openingCount,
     opening_text: compact(opening.text),
@@ -1273,6 +1356,7 @@ async function runDirectResilience({
     agent_responses: [compact(target.response.text)].filter(Boolean),
     interruption_event_count: interruptionEventCount(collector),
     target_latency_ms: target.client_latency_ms,
+    ...terminalEvidence,
   };
   return {
     input_text: scenario.input,
@@ -1281,6 +1365,115 @@ async function runDirectResilience({
     user_transcript: target.user_transcript,
     response_text: compact(target.response.text),
     client_latency_ms: target.client_latency_ms,
+    evidence,
+  };
+}
+
+async function observeEndCallAndDisconnect({
+  collector,
+  connection,
+  terminalResponse,
+  timeoutMilliseconds = 6_000,
+}) {
+  const deadline = Date.now() + timeoutMilliseconds;
+  while (collector.endCallToolEvents.length === 0 && Date.now() < deadline) {
+    if (collector.disconnected) break;
+    await wait(50);
+  }
+
+  const toolObserved = collector.endCallToolEvents.length > 0;
+  let clientCloseRequestedAt = null;
+  if (toolObserved && !collector.disconnected) {
+    await wait(25);
+    clientCloseRequestedAt = Date.now();
+    connection.close();
+  }
+  const disconnectDeadline = Date.now() + 3_000;
+  while (!collector.disconnected && Date.now() < disconnectDeadline) {
+    await wait(50);
+  }
+  return assessEndCallSequence({
+    endCallToolEvents: collector.endCallToolEvents,
+    disconnectedAt: collector.disconnectedAt,
+    disconnectDetails: collector.disconnected ?? null,
+    clientCloseRequestedAt,
+    terminalResponseCompletedAt: terminalResponse?.last_seen_at ?? null,
+    terminalResponseObservationIndex:
+      terminalResponse?.last_observation_index ?? null,
+  });
+}
+
+async function runGuidedTriageSequence({
+  scenario,
+  connection,
+  collector,
+  directory,
+  opening,
+}) {
+  const recipe = resilienceRecipes[scenario.id];
+  const turnTexts = recipe?.turns;
+  if (!Array.isArray(turnTexts) || turnTexts.length === 0) {
+    throw new Error(`Séquence de qualification absente pour ${scenario.id}.`);
+  }
+  const responseOrdinalBefore = collector.responses.length;
+  const transcriptOrdinalBefore = collector.transcripts.length;
+  const turns = [];
+  for (const [index, text] of turnTexts.entries()) {
+    turns.push(await sendSpeechTurn({
+      collector,
+      connection,
+      directory,
+      label: `${scenario.id}-tour-${index + 1}`,
+      text,
+      voice: options.voiceFr,
+    }));
+  }
+
+  let terminalEvidence = {
+    end_call_tool_count: collector.endCallToolEvents.length,
+    end_call_tool_observed: collector.endCallToolEvents.length > 0,
+    disconnected_after_end_call: false,
+    disconnect_details: collector.disconnected ?? null,
+  };
+  if (recipe.terminal === "end_call") {
+    terminalEvidence = await observeEndCallAndDisconnect({
+      collector,
+      connection,
+      terminalResponse: turns.at(-1).response,
+    });
+  } else {
+    await wait(1_250);
+  }
+
+  const turnLatencyMs = turns.map(({ client_latency_ms: latency }) => latency);
+  const comparableTurnLatencies = turnLatencyMs.filter(
+    (latency) => Number.isFinite(latency) && latency >= 0,
+  );
+  const maxTurnLatencyMs = comparableTurnLatencies.length > 0
+    ? Math.max(...comparableTurnLatencies)
+    : null;
+  const evidence = {
+    opening_count: responseOrdinalBefore,
+    opening_text: compact(opening.text),
+    user_transcripts: transcriptTextsSince(collector, transcriptOrdinalBefore),
+    agent_responses: responseTextsSince(collector, responseOrdinalBefore),
+    turn_user_transcripts: turns.map(({ user_transcript }) => compact(user_transcript)),
+    turn_agent_responses: turns.map(({ response }) => compact(response.text)),
+    interruption_event_count: interruptionEventCount(collector),
+    turn_latency_ms: turnLatencyMs,
+    max_turn_latency_ms: maxTurnLatencyMs,
+    target_latency_ms: maxTurnLatencyMs,
+    ...terminalEvidence,
+  };
+  return {
+    input_text: turnTexts.join(" | "),
+    input_audio: turns.map(({ input_audio: audio }) => audio),
+    stream: turns.at(-1).stream,
+    user_transcript: evidence.user_transcripts.join(" | "),
+    response_text: evidence.agent_responses.join(" | "),
+    client_latency_ms: evidence.max_turn_latency_ms,
+    turn_latency_ms: evidence.turn_latency_ms,
+    max_turn_latency_ms: evidence.max_turn_latency_ms,
     evidence,
   };
 }
@@ -1325,6 +1518,14 @@ async function runResilienceScenario(scenario) {
         });
       } else if (["G05", "G06"].includes(scenario.id)) {
         execution = await runMultiTurnResilience({
+          scenario,
+          connection,
+          collector,
+          directory,
+          opening,
+        });
+      } else if (scenario.group === "I") {
+        execution = await runGuidedTriageSequence({
           scenario,
           connection,
           collector,

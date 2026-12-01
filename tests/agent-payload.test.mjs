@@ -15,6 +15,8 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(payload.conversation_config.realtime_model, "eleven_realtime_v1_mini");
   assert.equal(payload.conversation_config.tts.model_id, "eleven_v4_turbo");
   assert.equal(payload.conversation_config.turn.turn_eagerness, "normal");
+  assert.equal(payload.conversation_config.turn.silence_end_call_timeout, 30);
+  assert.equal(payload.conversation_config.conversation.max_duration_seconds, 180);
   assert.equal(payload.conversation_config.turn.speculative_turn, true);
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_terms, ["euh", "hum", "hmm"]);
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_term_languages, ["fr"]);
@@ -27,8 +29,14 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(prompt.built_in_tools.skip_turn.type, "system");
   assert.equal(prompt.built_in_tools.skip_turn.params.system_tool_type, "skip_turn");
   assert.match(prompt.built_in_tools.skip_turn.description, /ponctuation comme « \.\.\. »/u);
+  assert.equal(prompt.built_in_tools.end_call.type, "system");
+  assert.equal(prompt.built_in_tools.end_call.name, "end_call");
+  assert.equal(prompt.built_in_tools.end_call.params.system_tool_type, "end_call");
+  assert.match(prompt.built_in_tools.end_call.description, /parcours guidé de mise en sécurité est terminé/u);
+  assert.match(prompt.built_in_tools.end_call.description, /sans message d’au revoir supplémentaire, sans confirmation/u);
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_correction"));
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_complete"));
+  assert.ok(payload.conversation_config.conversation.client_events.includes("agent_tool_response"));
   assert.ok(payload.conversation_config.conversation.client_events.includes("vad_score"));
   assert.equal(prompt.temperature, 0);
   assert.equal(prompt.max_tokens, 110);
@@ -68,6 +76,101 @@ test("French safety base contains mandatory official-source guardrails", () => {
   assert.match(project.prompt, /Arrêtez la ventilation et la climatisation/);
   assert.match(project.prompt, /N’évacuez que sur ordre des autorités/);
   assert.match(project.prompt, /Je ne peux pas confirmer la situation en temps réel/);
+});
+
+test("prompt leads callers one question at a time and adapts only relevant triage", () => {
+  assert.match(project.prompt, /Comprendre pourquoi la personne appelle/u);
+  assert.match(project.prompt, /Pour quelle situation liée à un risque industriel nous appelez-vous \?/u);
+  assert.match(project.prompt, /Êtes-vous seul ou avec d’autres personnes \?/u);
+  assert.match(project.prompt, /Êtes-vous blessé, ou une personne avec vous est-elle blessée \?/u);
+  assert.match(project.prompt, /Y a-t-il avec vous un enfant, une personne qui a besoin d’aide pour se déplacer, ou les deux \?/u);
+  assert.match(project.prompt, /si l’appelant est seul, demande au tour suivant et seulement : « Êtes-vous blessé \? »/u);
+  assert.match(project.prompt, /S’agit-il d’un enfant, d’une personne qui a besoin d’aide pour se déplacer, ou des deux \?/u);
+  assert.match(project.prompt, /Pouvez-vous vous déplacer et vous mettre à l’abri sans aide \?/u);
+  assert.match(project.prompt, /simple question documentaire, une définition, un test de sirène, une demande historique ou un ordre officiel d’évacuation/u);
+  assert.match(project.prompt, /Ne pose jamais deux questions dans le même tour/u);
+  assert.match(project.prompt, /Arrête la qualification dès que tu disposes des informations minimales/u);
+
+  const aloneOrGroup = project.prompt.indexOf("Êtes-vous seul ou avec d’autres personnes ?");
+  const injury = project.prompt.indexOf("Êtes-vous blessé, ou une personne avec vous est-elle blessée ?", aloneOrGroup);
+  const vulnerability = project.prompt.indexOf("Y a-t-il avec vous un enfant, une personne qui a besoin d’aide pour se déplacer, ou les deux ?", injury);
+  assert.ok(aloneOrGroup >= 0 && aloneOrGroup < injury && injury < vulnerability);
+  assert.match(project.prompt, /Seulement si l’appelant confirme qu’il n’y a pas de personne blessée/u);
+  assert.match(project.prompt, /Gardez l’enfant et la personne ayant besoin d’aide avec vous dans le même lieu sûr et accessible/u);
+});
+
+test("active external incident preserves the exact shelter instruction then asks one context question", () => {
+  assert.match(
+    project.prompt,
+    /Commence toujours par ces trois phrases exactes[\s\S]*Entrez immédiatement dans un bâtiment en dur\. Fermez les portes, les fenêtres et les aérations\. Arrêtez la ventilation et la climatisation\./u,
+  );
+  assert.match(project.prompt, /incident extérieur qui l’affecte actuellement[\s\S]*ajoute immédiatement et uniquement : « Êtes-vous seul ou avec d’autres personnes \? »/u);
+  assert.match(project.prompt, /la question contextuelle vient seulement après elles/u);
+  assert.match(project.prompt, /Exception unique : pour un accident industriel extérieur[\s\S]*soit quatre phrases courtes au total/u);
+});
+
+test("an official evacuation order overrides the generic no-evacuation fallback", () => {
+  assert.match(project.prompt, /Évacuation sans ordre officiel/u);
+  assert.match(project.prompt, /Si l’appelant ne cite aucun ordre officiel d’évacuation/u);
+  assert.match(
+    project.prompt,
+    /Si l’appelant cite au contraire un ordre d’évacuation provenant de F R Alerte, de la préfecture, du maire ou des secours/u,
+  );
+  assert.match(project.prompt, /ne donne jamais la réponse ci-dessus/u);
+  assert.match(project.prompt, /Si une personne ne peut pas évacuer sans assistance, appelez le cent douze et signalez son besoin d’assistance/u);
+  assert.match(project.prompt, /ne donne jamais ensuite une consigne de rester à l’abri/u);
+  assert.match(project.prompt, /Puis appelle immédiatement `end_call`, sans autre phrase/u);
+});
+
+test("the guided shelter flow ends qualification with the official follow-up actions", () => {
+  assert.match(
+    project.prompt,
+    /Si l’appelant confirme qu’il n’y a ni blessé, ni enfant, ni personne ayant besoin d’aide pour se déplacer, dis exactement/u,
+  );
+  assert.match(project.prompt, /ruban adhésif large, calfeutrez les ouvertures et les aérations/u);
+  assert.match(project.prompt, /Éloignez-vous des fenêtres, ne fumez pas et évitez toute flamme ou étincelle/u);
+});
+
+test("prompt discloses the prototype address limitation without collecting location", () => {
+  assert.match(
+    project.prompt,
+    /Cette démonstration ne peut ni vous localiser ni vérifier votre zone\. L’outil de détection d’adresse sera connecté une fois le bot mis en production\. Ne communiquez pas votre adresse ici\./u,
+  );
+  assert.match(project.prompt, /Ne demande et ne répète jamais une adresse/u);
+  assert.match(project.prompt, /N’invente jamais une position, une commune, une distance, un itinéraire ou un périmètre/u);
+  assert.match(project.prompt, /si le même message contient une adresse et un `danger_vital`, ne prononce aucune phrase sur l’adresse ou la localisation/u);
+});
+
+test("prompt distinguishes an internal fire from an external industrial shelter order", () => {
+  assert.match(project.prompt, /La mise à l’abri contre un danger industriel extérieur ne s’applique jamais dans un local où le feu ou la fumée a pris naissance/u);
+  assert.match(project.prompt, /pose exactement et uniquement : « Pouvez-vous sortir sans traverser la fumée \? » Attends sa réponse/u);
+  assert.match(project.prompt, /« Évacuez, fermez la porte derrière vous et n’utilisez pas l’ascenseur\. Une fois en sécurité, appelez le dix-huit ou le cent douze\. » Puis appelle immédiatement `end_call`/u);
+  assert.match(project.prompt, /N’entrez pas dans la fumée\. Restez derrière une porte fermée/u);
+  assert.match(project.prompt, /signalez-vous à une fenêtre\. » Puis appelle immédiatement `end_call`/u);
+  assert.match(project.prompt, /personne inconsciente.*reste un `danger_vital`/su);
+});
+
+test("life-threatening escalation remains exact and ends the session immediately", () => {
+  assert.match(
+    project.prompt,
+    /Dis exactement : « Votre situation peut être grave\. Raccrochez maintenant et appelez immédiatement le cent douze, ou demandez à une personne près de vous de le faire\. Cette démonstration ne peut pas prévenir ni transférer les secours\. »/u,
+  );
+  assert.match(project.prompt, /Immédiatement après la réponse exacte, appelle `end_call`, sans formule d’au revoir ni message supplémentaire/u);
+});
+
+test("prompt closes exactly once and then invokes the end-call tool", () => {
+  assert.match(
+    project.prompt,
+    /Suivez F R Alerte et la préfecture\. En danger immédiat, appelez le cent douze\. Prenez soin de vous\./u,
+  );
+  assert.match(project.prompt, /appelle immédiatement l’outil système `end_call`, sans lui fournir de message d’au revoir supplémentaire/u);
+  assert.match(project.prompt, /n’attends pas un second au revoir et ne prononce plus rien/u);
+  assert.match(project.prompt, /Si une question de sécurité attend encore une réponse, un simple « merci » n’est pas terminal/u);
+  assert.match(project.prompt, /ne répète jamais une consigne déjà donnée/u);
+  assert.match(project.prompt, /Si elle vient d’être donnée, applique directement la formule de clôture/u);
+  assert.match(project.prompt, /Ne relance jamais une troisième fois/u);
+  assert.match(project.prompt, /Restez dans le lieu sûr le plus proche sans traverser de fumée/u);
+  assert.match(project.prompt, /Pour un `danger_vital`.*puis appelle `end_call`/su);
 });
 
 test("remote verification rejects drift on voice stability and noise controls", () => {
@@ -130,6 +233,21 @@ test("remote verification rejects drift on voice stability and noise controls", 
   assert.throws(
     () => verifyAgentSnapshot(vagueSkipTurn, payload),
     /remote_skip_turn_description_mismatch/,
+  );
+
+  const missingEndCall = structuredClone(remote);
+  missingEndCall.conversation_config.agent.prompt.built_in_tools.end_call = null;
+  assert.throws(
+    () => verifyAgentSnapshot(missingEndCall, payload),
+    /remote_end_call_type_mismatch/,
+  );
+
+  const loopingEndCall = structuredClone(remote);
+  loopingEndCall.conversation_config.agent.prompt.built_in_tools.end_call.description =
+    "Dire au revoir et continuer la conversation.";
+  assert.throws(
+    () => verifyAgentSnapshot(loopingEndCall, payload),
+    /remote_end_call_description_mismatch/,
   );
 
   const wrongOutputFormat = structuredClone(remote);

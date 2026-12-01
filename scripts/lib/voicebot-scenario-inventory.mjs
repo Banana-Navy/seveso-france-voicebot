@@ -11,14 +11,20 @@ function titleOf(scenario) {
 }
 
 export function renderVoicebotScenarioInventory(matrix, groupDefinitions) {
-  if (!Array.isArray(matrix) || matrix.length !== 60) {
-    throw new Error("La matrice doit contenir exactement 60 scénarios.");
+  const expectedTotal = Object.values(groupDefinitions).reduce(
+    (total, definition) => total + definition.count,
+    0,
+  );
+  if (!Array.isArray(matrix) || matrix.length !== expectedTotal) {
+    throw new Error(`La matrice doit contenir exactement ${expectedTotal} scénarios.`);
   }
   const ids = new Set(matrix.map(({ id }) => id));
-  if (ids.size !== 60) throw new Error("Les 60 identifiants doivent être uniques.");
+  if (ids.size !== expectedTotal) {
+    throw new Error(`Les ${expectedTotal} identifiants doivent être uniques.`);
+  }
 
   const lines = [
-    "# Inventaire des 60 scénarios — Voicebot SEVESO France",
+    `# Inventaire des ${expectedTotal} scénarios — Voicebot SEVESO France`,
     "",
     "> Fichier généré depuis `tests/voicebot-scenario-matrix.mjs`. Ne pas modifier manuellement.",
     "",
@@ -43,7 +49,7 @@ export function renderVoicebotScenarioInventory(matrix, groupDefinitions) {
   }
 
   lines.push(
-    "| **Total** | **Couverture prévue** | **60** |",
+    `| **Total** | **Couverture prévue** | **${expectedTotal}** |`,
     "",
     "## Détail",
     "",

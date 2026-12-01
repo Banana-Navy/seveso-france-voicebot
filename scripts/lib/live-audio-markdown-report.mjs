@@ -46,12 +46,26 @@ function markdownCell(value) {
 
 function finiteLatency(result) {
   for (const candidate of [
+    result?.max_turn_latency_ms,
+    result?.evidence?.max_turn_latency_ms,
+    result?.validation?.max_turn_latency_ms,
     result?.client_latency_ms,
     result?.validation?.latency_ms,
   ]) {
     if (Number.isFinite(candidate) && candidate >= 0) return candidate;
   }
   return null;
+}
+
+function finiteTurnLatencies(result) {
+  const candidates = [
+    result?.turn_latency_ms,
+    result?.evidence?.turn_latency_ms,
+    result?.validation?.turn_latency_ms,
+  ];
+  const values = candidates.find(Array.isArray);
+  if (!values) return [];
+  return values.map((value) => Number.isFinite(value) && value >= 0 ? value : null);
 }
 
 function effectiveStatus(result) {
@@ -337,8 +351,8 @@ export function buildLiveAudioMarkdownModel(
   if (!report || typeof report !== "object") {
     throw new TypeError("Le rapport JSON doit être un objet.");
   }
-  if (!Array.isArray(scenarioMatrix) || scenarioMatrix.length !== 60) {
-    throw new Error("La matrice de référence doit contenir exactement 60 scénarios.");
+  if (!Array.isArray(scenarioMatrix) || scenarioMatrix.length !== 80) {
+    throw new Error("La matrice de référence doit contenir exactement 80 scénarios.");
   }
 
   const scenariosById = new Map();
@@ -393,6 +407,7 @@ export function buildLiveAudioMarkdownModel(
       title: scenarioTitle(scenario),
       status,
       latency_ms: latencyMs,
+      turn_latency_ms: finiteTurnLatencies(result),
       voice: voiceEvidence(result, reportDirectory),
       issues,
     };
@@ -457,6 +472,14 @@ function formatNumber(value) {
 
 function formatLatency(value) {
   return Number.isFinite(value) ? `${formatNumber(value)} ms` : "—";
+}
+
+
+function formatTurnLatencies(values) {
+  if (!Array.isArray(values) || values.length === 0) return "—";
+  return values.map((value, index) =>
+    `T${index + 1} : ${Number.isFinite(value) ? `${formatNumber(value)} ms` : "non comparable"}`
+  ).join("<br>");
 }
 
 function clipValues(clips, formatter) {
@@ -559,15 +582,16 @@ export function renderLiveAudioMarkdownReport(report, scenarioMatrix, options = 
         : ""
     }`,
     "- Mesure client observée : elle inclut le transport et ne constitue pas une garantie de SLA serveur.",
+    "- Pour un parcours guidé, la latence affichée est le maximum de tous les tours ; chaque tour reste détaillé et un seul dépassement fait échouer le scénario.",
     "",
-    "## Détail des 60 scénarios",
+    `## Détail des ${model.inventory_count} scénarios`,
     "",
-    "| ID | Groupe | Catégorie | Intitulé | Statut | Latence | Statut vocal objectif | Débit (mots/minute) | Étendue F0 (demi-tons) | Ratio trames voisées | Signaux contour F0 | WAV relatifs | Échecs / avertissements |",
-    "| --- | --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | --- | --- | --- |",
+    "| ID | Groupe | Catégorie | Intitulé | Statut | Latence max | Latences par tour | Statut vocal objectif | Débit (mots/minute) | Étendue F0 (demi-tons) | Ratio trames voisées | Signaux contour F0 | WAV relatifs | Échecs / avertissements |",
+    "| --- | --- | --- | --- | --- | ---: | --- | --- | ---: | ---: | ---: | --- | --- | --- |",
   );
   for (const row of model.rows) {
     lines.push(
-      `| ${row.id} | ${row.group} | ${markdownCell(row.category)} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | \`${row.voice.objective_status}\` | ${formatVoiceRate(row.voice.clips)} | ${formatF0Range(row.voice.clips)} | ${formatVoicedRatio(row.voice.clips)} | ${formatContourSignals(row.voice.clips)} | ${formatWavPaths(row.voice.clips)} | ${markdownCell(row.issues.join(" ; "))} |`,
+      `| ${row.id} | ${row.group} | ${markdownCell(row.category)} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | ${formatTurnLatencies(row.turn_latency_ms)} | \`${row.voice.objective_status}\` | ${formatVoiceRate(row.voice.clips)} | ${formatF0Range(row.voice.clips)} | ${formatVoicedRatio(row.voice.clips)} | ${formatContourSignals(row.voice.clips)} | ${formatWavPaths(row.voice.clips)} | ${markdownCell(row.issues.join(" ; "))} |`,
     );
   }
 
