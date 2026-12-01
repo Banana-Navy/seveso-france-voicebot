@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   analyzePcm16Audio,
+  analyzePitchContour,
   analyzeTextRepetition,
   assessVoiceQuality,
   mergeObjectiveVoiceQuality,
@@ -25,6 +26,18 @@ function pcmFromSegments(segments) {
   }
   const pcm = Buffer.alloc(samples.length * 2);
   samples.forEach((value, index) => pcm.writeInt16LE(value, index * 2));
+  return pcm;
+}
+
+function pcmFromFrequencyFunction(durationMs, frequencyAt, amplitude = 0.25) {
+  const sampleCount = Math.round(durationMs * sampleRate / 1_000);
+  const pcm = Buffer.alloc(sampleCount * 2);
+  let phase = 0;
+  for (let index = 0; index < sampleCount; index += 1) {
+    phase += (2 * Math.PI * frequencyAt(index / sampleRate)) / sampleRate;
+    const sample = Math.round(Math.sin(phase) * amplitude * 32_767);
+    pcm.writeInt16LE(sample, index * 2);
+  }
   return pcm;
 }
 
@@ -87,6 +100,69 @@ test("PCM metrics expose severe clipping and a conservative tail-cutoff signal",
   assert.equal(metrics.possible_tail_cutoff, true);
 });
 
+test("F0 contour exposes stable pitch statistics as a review-only flat signal", () => {
+  const contour = analyzePitchContour(
+    pcmFromFrequencyFunction(3_000, () => 180),
+    sampleRate,
+  );
+
+  assert.ok(Math.abs(contour.f0_median_hz - 180) < 3);
+  assert.ok(Math.abs(contour.f0_p10_hz - 180) < 3);
+  assert.ok(Math.abs(contour.f0_p90_hz - 180) < 3);
+  assert.ok(contour.f0_range_semitones < 0.75);
+  assert.ok(contour.voiced_frame_ratio > 0.8);
+  assert.equal(contour.flat_contour_review_signal, true);
+  assert.equal(contour.unstable_contour_review_signal, false);
+});
+
+test("F0 contour preserves a smooth glissando without a false instability flag", () => {
+  const contour = analyzePitchContour(
+    pcmFromFrequencyFunction(3_000, (time) => 140 + ((80 * time) / 3)),
+    sampleRate,
+  );
+
+  assert.ok(contour.f0_p10_hz < contour.f0_median_hz);
+  assert.ok(contour.f0_median_hz < contour.f0_p90_hz);
+  assert.ok(contour.f0_range_semitones > 5);
+  assert.ok(contour.f0_range_semitones < 8);
+  assert.equal(contour.flat_contour_review_signal, false);
+  assert.equal(contour.unstable_contour_review_signal, false);
+});
+
+test("F0 contour marks repeated octave-scale jumps for perceptual review", () => {
+  const contour = analyzePitchContour(
+    pcmFromFrequencyFunction(
+      3_000,
+      (time) => (Math.floor(time / 0.16) % 2 === 0 ? 110 : 330),
+    ),
+    sampleRate,
+  );
+
+  assert.ok(contour.f0_range_semitones > 12);
+  assert.ok(contour.adjacent_jump_p95_semitones > 12);
+  assert.ok(contour.large_adjacent_jump_ratio >= 0.12);
+  assert.equal(contour.flat_contour_review_signal, false);
+  assert.equal(contour.unstable_contour_review_signal, true);
+
+  const quality = assessVoiceQuality({
+    text: "Consigne de test sans répétition.",
+    audioMetrics: {
+      active_frame_count: 1,
+      severe_clipping_detected: false,
+      possible_tail_cutoff: false,
+      long_internal_silences: [],
+      pitch_contour: contour,
+    },
+  });
+  assert.equal(quality.objective_status, "review_required");
+  assert.deepEqual(quality.objective_failures, []);
+  assert.ok(
+    quality.review_reasons.includes(
+      "pitch_contour_unstable_requires_perceptual_review",
+    ),
+  );
+});
+
 test("voice quality separates objective failures from mandatory perceptual review", () => {
   const cleanPcm = pcmFromSegments([
     { kind: "silence", durationMs: 100 },
@@ -100,7 +176,11 @@ test("voice quality separates objective failures from mandatory perceptual revie
     text: "Entrez dans un bâtiment en dur maintenant.",
     audioMetrics: metrics,
   });
-  assert.equal(clean.objective_status, "passed");
+  assert.equal(clean.objective_status, "review_required");
+  assert.deepEqual(clean.objective_failures, []);
+  assert.ok(
+    clean.review_reasons.includes("pitch_contour_flat_requires_perceptual_review"),
+  );
   assert.equal(clean.perceptual_review.status, "review_required");
   assert.ok(clean.perceptual_review.dimensions.includes("intonation"));
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   EXACT_RESPONSES,
+  VOICEBOT_SCENARIO_GROUPS,
   voicebotScenarioMatrix,
 } from "./voicebot-scenario-matrix.mjs";
 
@@ -45,8 +46,18 @@ test("voicebot matrix preserves the required group distribution", () => {
     ]),
   );
   assert.deepEqual(actualDistribution, expectedDistribution);
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(VOICEBOT_SCENARIO_GROUPS).map(([group, definition]) => [
+        group,
+        definition.count,
+      ]),
+    ),
+    expectedDistribution,
+  );
   for (const scenario of voicebotScenarioMatrix) {
     assert.equal(scenario.group, scenario.id[0]);
+    assert.equal(scenario.category, VOICEBOT_SCENARIO_GROUPS[scenario.group].label);
   }
 });
 

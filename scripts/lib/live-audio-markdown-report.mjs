@@ -126,6 +126,18 @@ export function buildLiveAudioMarkdownModel(report, scenarioMatrix) {
 
   const statusCounts = emptyStatusCounts();
   const groups = [...new Set(scenarioMatrix.map(({ group }) => group))];
+  const groupLabels = Object.fromEntries(groups.map((group) => {
+    const categories = [...new Set(
+      scenarioMatrix
+        .filter((scenario) => scenario.group === group)
+        .map(({ category }) => compact(category))
+        .filter(Boolean),
+    )];
+    if (categories.length !== 1) {
+      throw new Error(`Le groupe ${group} doit avoir une catégorie française unique.`);
+    }
+    return [group, categories[0]];
+  }));
   const groupCounts = Object.fromEntries(
     groups.map((group) => [group, { ...emptyStatusCounts(), total: 0 }]),
   );
@@ -140,6 +152,7 @@ export function buildLiveAudioMarkdownModel(report, scenarioMatrix) {
     return {
       id: scenario.id,
       group: scenario.group,
+      category: scenario.category,
       title: scenarioTitle(scenario),
       status,
       latency_ms: latencyMs,
@@ -177,6 +190,7 @@ export function buildLiveAudioMarkdownModel(report, scenarioMatrix) {
     status_labels: { ...STATUS_LABELS },
     status_counts: statusCounts,
     group_order: groups,
+    group_labels: groupLabels,
     group_counts: groupCounts,
     latency: {
       target_ms: targetMs,
@@ -239,13 +253,13 @@ export function renderLiveAudioMarkdownReport(report, scenarioMatrix) {
     "",
     "## Résumé exact par groupe",
     "",
-    "| Groupe | Réussite stricte | Échec | Revue requise | Inconclusif | Erreur | Non exécuté | Total |",
-    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    "| Groupe | Catégorie | Réussite stricte | Échec | Revue requise | Inconclusif | Erreur | Non exécuté | Total |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
   );
   for (const group of model.group_order) {
     const counts = model.group_counts[group];
     lines.push(
-      `| ${group} | ${counts.passed} | ${counts.failed} | ${counts.review_required} | ${counts.inconclusive} | ${counts.error} | ${counts.not_run} | ${counts.total} |`,
+      `| ${group} | ${markdownCell(model.group_labels[group])} | ${counts.passed} | ${counts.failed} | ${counts.review_required} | ${counts.inconclusive} | ${counts.error} | ${counts.not_run} | ${counts.total} |`,
     );
   }
 
@@ -267,12 +281,12 @@ export function renderLiveAudioMarkdownReport(report, scenarioMatrix) {
     "",
     "## Détail des 60 scénarios",
     "",
-    "| ID | Groupe | Intitulé | Statut | Latence | Échecs / avertissements |",
-    "| --- | --- | --- | --- | ---: | --- |",
+    "| ID | Groupe | Catégorie | Intitulé | Statut | Latence | Échecs / avertissements |",
+    "| --- | --- | --- | --- | --- | ---: | --- |",
   );
   for (const row of model.rows) {
     lines.push(
-      `| ${row.id} | ${row.group} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | ${markdownCell(row.issues.join(" ; "))} |`,
+      `| ${row.id} | ${row.group} | ${markdownCell(row.category)} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | ${markdownCell(row.issues.join(" ; "))} |`,
     );
   }
 

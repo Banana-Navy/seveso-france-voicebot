@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { mergeObjectiveVoiceQuality } from "../scripts/lib/audio-quality-metrics.mjs";
 import {
   PUBLIC_TEST_ORIGIN,
   buildLiveAudioPlan,
@@ -297,6 +298,37 @@ test("G02 validates retained speech without applying the normal-turn latency SLA
   });
   assert.equal(validation.status, "passed");
   assert.equal(validation.latency_target_met, null);
+});
+
+test("G02 tail-edge signal remains a review warning, never a false failure or pass", () => {
+  const scenario = voicebotScenarioMatrix.find(({ id }) => id === "G02");
+  const baseValidation = validateResilienceResult({
+    scenario,
+    evidence: {
+      opening_count: 1,
+      opening_text: EXACT_RESPONSES.OUVERTURE,
+      user_transcripts: ["Il y a de la fumée dehors."],
+      agent_responses: [EXACT_RESPONSES.ABRI],
+      target_latency_ms: null,
+      non_sla_response_latency_ms: 820,
+      speech_during_opening: true,
+      interruption_event_count: 0,
+    },
+    maxLatencyMs: 850,
+  });
+  const validation = mergeObjectiveVoiceQuality(baseValidation, [{
+    objective_failures: [],
+    review_reasons: ["possible_tail_cutoff_requires_audio_review"],
+  }]);
+
+  assert.equal(baseValidation.status, "passed");
+  assert.equal(validation.status, "review_required");
+  assert.deepEqual(validation.failures, []);
+  assert.ok(
+    validation.warnings.includes(
+      "voice_quality:possible_tail_cutoff_requires_audio_review",
+    ),
+  );
 });
 
 test("G03 never passes when interruption observability is missing", () => {

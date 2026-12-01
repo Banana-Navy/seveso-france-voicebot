@@ -86,6 +86,7 @@ test("the Markdown model inventories all 60 scenarios and summarizes exact statu
   assert.equal(model.group_counts.F.inconclusive, 1);
   assert.equal(model.group_counts.G.failed, 1);
   assert.equal(model.group_counts.H.error, 1);
+  assert.equal(model.group_labels.F, "Silence et bruits de fond");
   assert.deepEqual(model.latency, {
     target_ms: 850,
     measured_count: 60,
@@ -230,6 +231,7 @@ test("French Markdown includes every scenario, group summaries, issues and laten
 
   assert.match(markdown, /## Résumé exact par statut/u);
   assert.match(markdown, /## Résumé exact par groupe/u);
+  assert.match(markdown, /\| A \| Urgences et protection immédiate \|/u);
   assert.match(markdown, /Cible : \*\*850 ms\*\*/u);
   assert.match(markdown, /p50 : \*\*829,5 ms\*\*/u);
   assert.match(markdown, /p95 : \*\*856,05 ms\*\*/u);
@@ -277,5 +279,8 @@ test("the file generator reads report.json and writes report.md beside it", asyn
   assert.equal(markdownPath, resolve(directory, "report.md"));
   const markdown = await readFile(markdownPath, "utf8");
   assert.match(markdown, /## Détail des 60 scénarios/u);
-  assert.match(markdown, /\| H05 \| H \| Merci, au revoir\./u);
+  assert.match(
+    markdown,
+    /\| H05 \| H \| Limites du voicebot, relais humain et clôture \| Merci, au revoir\./u,
+  );
 });

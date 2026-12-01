@@ -61,6 +61,9 @@ Le runner `scripts/run-live-audio-scenarios.mjs` exécute les 60 scénarios avec
 de vrais stimuli audio. Il conserve les WAV, les événements assainis et un
 `result.json` par scénario sous `remote-validation/live-audio/`.
 
+L’inventaire lisible des 60 identifiants, catégories et intitulés est généré
+dans [`docs/scenario-inventory.md`](scenario-inventory.md).
+
 Plan hors ligne complet :
 
 ```sh

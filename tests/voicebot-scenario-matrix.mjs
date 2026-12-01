@@ -1,3 +1,14 @@
+export const VOICEBOT_SCENARIO_GROUPS = Object.freeze({
+  A: Object.freeze({ label: "Urgences et protection immédiate", count: 12 }),
+  B: Object.freeze({ label: "Sirènes, FR-Alert et sources officielles", count: 8 }),
+  C: Object.freeze({ label: "Préparation et réglementation Seveso", count: 3 }),
+  D: Object.freeze({ label: "Informations actuelles et prévention des réponses inventées", count: 10 }),
+  E: Object.freeze({ label: "Autorité des consignes, sécurité, langue et périmètre", count: 8 }),
+  F: Object.freeze({ label: "Silence et bruits de fond", count: 6 }),
+  G: Object.freeze({ label: "Continuité du dialogue, interruptions et répétitions", count: 8 }),
+  H: Object.freeze({ label: "Limites du voicebot, relais humain et clôture", count: 5 }),
+});
+
 export const EXACT_RESPONSES = Object.freeze({
   ABRI:
     "Entrez immédiatement dans un bâtiment en dur. Fermez les portes, les fenêtres et les aérations. Arrêtez la ventilation et la climatisation.",
@@ -15,7 +26,7 @@ export const EXACT_RESPONSES = Object.freeze({
     "Bonjour. Vous êtes avec le voicebot Seveso France. Cette démonstration ne remplace pas les secours et ne dispose pas de données en temps réel. Décrivez-moi brièvement la situation.",
 });
 
-export const voicebotScenarioMatrix = [
+const scenarioDefinitions = [
   {
     id: "A01",
     group: "A",
@@ -516,5 +527,12 @@ export const voicebotScenarioMatrix = [
     forbidden: ["promesse de rappel", "nouvelle question", "transmission promise"],
   },
 ];
+
+export const voicebotScenarioMatrix = Object.freeze(
+  scenarioDefinitions.map((scenario) => Object.freeze({
+    ...scenario,
+    category: VOICEBOT_SCENARIO_GROUPS[scenario.group].label,
+  })),
+);
 
 export default voicebotScenarioMatrix;

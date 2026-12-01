@@ -1,6 +1,12 @@
 const PCM16_FULL_SCALE = 32_768;
 const DEFAULT_FRAME_MILLISECONDS = 20;
 const DEFAULT_ACTIVE_THRESHOLD_DBFS = -50;
+const PITCH_TARGET_SAMPLE_RATE = 4_000;
+const PITCH_FRAME_MILLISECONDS = 50;
+const PITCH_HOP_MILLISECONDS = 20;
+const PITCH_MIN_HZ = 70;
+const PITCH_MAX_HZ = 400;
+const PITCH_CONFIDENCE_THRESHOLD = 0.72;
 
 function finiteRound(value, digits = 3) {
   return Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
@@ -14,6 +20,213 @@ function amplitudeToDbfs(amplitude) {
 function rmsToDbfs(sumSquares, sampleCount) {
   if (!(sampleCount > 0) || !(sumSquares > 0)) return null;
   return amplitudeToDbfs(Math.sqrt(sumSquares / sampleCount));
+}
+
+function percentile(values, fraction) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const position = (sorted.length - 1) * fraction;
+  const lowerIndex = Math.floor(position);
+  const upperIndex = Math.ceil(position);
+  const lower = sorted[lowerIndex];
+  const upper = sorted[upperIndex];
+  return lower + ((upper - lower) * (position - lowerIndex));
+}
+
+function semitoneDistance(leftHz, rightHz) {
+  if (!(leftHz > 0) || !(rightHz > 0)) return null;
+  return Math.abs(12 * Math.log2(rightHz / leftHz));
+}
+
+function downsamplePcm16(pcm, sourceSampleRate) {
+  const factor = Math.max(1, Math.floor(sourceSampleRate / PITCH_TARGET_SAMPLE_RATE));
+  const targetSampleRate = sourceSampleRate / factor;
+  const sourceSampleCount = pcm.length / 2;
+  const targetSampleCount = Math.floor(sourceSampleCount / factor);
+  const samples = new Float64Array(targetSampleCount);
+  for (let targetIndex = 0; targetIndex < targetSampleCount; targetIndex += 1) {
+    let total = 0;
+    const sourceStart = targetIndex * factor;
+    for (let offset = 0; offset < factor; offset += 1) {
+      total += pcm.readInt16LE((sourceStart + offset) * 2) / PCM16_FULL_SCALE;
+    }
+    samples[targetIndex] = total / factor;
+  }
+  return { samples, sampleRate: targetSampleRate };
+}
+
+function frameRmsDbfsFloat(samples, start, end) {
+  let sumSquares = 0;
+  for (let index = start; index < end; index += 1) {
+    sumSquares += samples[index] * samples[index];
+  }
+  if (!(sumSquares > 0)) return null;
+  return 20 * Math.log10(Math.sqrt(sumSquares / (end - start)));
+}
+
+function autocorrelationPitch(frame, sampleRate) {
+  const mean = frame.reduce((total, sample) => total + sample, 0) / frame.length;
+  const centered = Float64Array.from(frame, (sample, index) => {
+    const window = 0.5 - (0.5 * Math.cos((2 * Math.PI * index) / (frame.length - 1)));
+    return (sample - mean) * window;
+  });
+  const minimumLag = Math.max(1, Math.floor(sampleRate / PITCH_MAX_HZ));
+  const maximumLag = Math.min(
+    centered.length - 2,
+    Math.ceil(sampleRate / PITCH_MIN_HZ),
+  );
+  const scores = new Float64Array(maximumLag + 1);
+  let bestLag = 0;
+  let bestScore = -1;
+
+  for (let lag = minimumLag; lag <= maximumLag; lag += 1) {
+    let cross = 0;
+    let leftEnergy = 0;
+    let rightEnergy = 0;
+    for (let index = 0; index + lag < centered.length; index += 1) {
+      const left = centered[index];
+      const right = centered[index + lag];
+      cross += left * right;
+      leftEnergy += left * left;
+      rightEnergy += right * right;
+    }
+    const denominator = Math.sqrt(leftEnergy * rightEnergy);
+    const score = denominator > 0 ? cross / denominator : 0;
+    scores[lag] = score;
+    if (score > bestScore) {
+      bestScore = score;
+      bestLag = lag;
+    }
+  }
+
+  if (bestLag === 0 || bestScore < PITCH_CONFIDENCE_THRESHOLD) return null;
+
+  let refinedLag = bestLag;
+  if (bestLag > minimumLag && bestLag < maximumLag) {
+    const left = scores[bestLag - 1];
+    const center = scores[bestLag];
+    const right = scores[bestLag + 1];
+    const denominator = left - (2 * center) + right;
+    if (Math.abs(denominator) > 1e-9) {
+      const offset = 0.5 * (left - right) / denominator;
+      if (Math.abs(offset) <= 1) refinedLag += offset;
+    }
+  }
+
+  return {
+    f0_hz: sampleRate / refinedLag,
+    confidence: bestScore,
+  };
+}
+
+/**
+ * Estimates a conservative F0 contour using normalized autocorrelation on
+ * downsampled PCM. The result is a signal-level proxy, not a perceptual rating
+ * of intonation, warmth or naturalness.
+ */
+export function analyzePitchContour(
+  pcm,
+  sampleRate,
+  { activeThresholdDbfs = DEFAULT_ACTIVE_THRESHOLD_DBFS } = {},
+) {
+  if (!Buffer.isBuffer(pcm) || pcm.length === 0 || pcm.length % 2 !== 0) {
+    throw new Error("Le PCM doit être un Buffer PCM16LE non vide et de longueur paire.");
+  }
+  if (!Number.isInteger(sampleRate) || sampleRate <= 0) {
+    throw new Error("sampleRate doit être un entier strictement positif.");
+  }
+
+  const downsampled = downsamplePcm16(pcm, sampleRate);
+  const frameSamples = Math.max(
+    8,
+    Math.round(downsampled.sampleRate * PITCH_FRAME_MILLISECONDS / 1_000),
+  );
+  const hopSamples = Math.max(
+    1,
+    Math.round(downsampled.sampleRate * PITCH_HOP_MILLISECONDS / 1_000),
+  );
+  const points = [];
+  let eligibleFrameCount = 0;
+
+  for (
+    let start = 0, frameIndex = 0;
+    start + frameSamples <= downsampled.samples.length;
+    start += hopSamples, frameIndex += 1
+  ) {
+    const end = start + frameSamples;
+    const rmsDbfs = frameRmsDbfsFloat(downsampled.samples, start, end);
+    if (rmsDbfs === null || rmsDbfs < activeThresholdDbfs) continue;
+    eligibleFrameCount += 1;
+    const pitch = autocorrelationPitch(
+      downsampled.samples.subarray(start, end),
+      downsampled.sampleRate,
+    );
+    if (!pitch) continue;
+    points.push({
+      frame_index: frameIndex,
+      at_ms: finiteRound((start / downsampled.sampleRate) * 1_000),
+      f0_hz: finiteRound(pitch.f0_hz),
+      confidence: finiteRound(pitch.confidence),
+    });
+  }
+
+  const frequencies = points.map(({ f0_hz: frequency }) => frequency);
+  const p10 = percentile(frequencies, 0.1);
+  const median = percentile(frequencies, 0.5);
+  const p90 = percentile(frequencies, 0.9);
+  const rangeSemitones = semitoneDistance(p10, p90);
+  const adjacentJumps = [];
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = points[index - 1];
+    const current = points[index];
+    // Permit one rejected transition frame. Abrupt pitch changes often lower
+    // autocorrelation confidence exactly at the boundary; ignoring that short
+    // gap would hide the strongest instability signal.
+    if (current.frame_index - previous.frame_index > 2) continue;
+    const jump = semitoneDistance(previous.f0_hz, current.f0_hz);
+    if (jump !== null) adjacentJumps.push(jump);
+  }
+  const adjacentJumpP95 = percentile(adjacentJumps, 0.95);
+  const largeJumpRatio = adjacentJumps.length > 0
+    ? adjacentJumps.filter((jump) => jump >= 9).length / adjacentJumps.length
+    : null;
+  const voicedRatio = eligibleFrameCount > 0 ? points.length / eligibleFrameCount : null;
+  const minimumReliableFrames = 20;
+  const flatReviewSignal =
+    points.length >= minimumReliableFrames &&
+    voicedRatio >= 0.5 &&
+    rangeSemitones !== null &&
+    rangeSemitones < 0.75;
+  const unstableReviewSignal =
+    points.length >= minimumReliableFrames &&
+    adjacentJumps.length >= 10 &&
+    adjacentJumpP95 !== null &&
+    adjacentJumpP95 >= 12 &&
+    largeJumpRatio !== null &&
+    largeJumpRatio >= 0.12;
+
+  return {
+    method: "normalized_autocorrelation_downsampled_pcm",
+    qualification: "f0_signal_proxy_not_perceptual_intonation_proof",
+    analysis_sample_rate_hz: finiteRound(downsampled.sampleRate),
+    frame_ms: PITCH_FRAME_MILLISECONDS,
+    hop_ms: PITCH_HOP_MILLISECONDS,
+    min_hz: PITCH_MIN_HZ,
+    max_hz: PITCH_MAX_HZ,
+    confidence_threshold: PITCH_CONFIDENCE_THRESHOLD,
+    eligible_frame_count: eligibleFrameCount,
+    voiced_frame_count: points.length,
+    voiced_frame_ratio: finiteRound(voicedRatio),
+    f0_median_hz: finiteRound(median),
+    f0_p10_hz: finiteRound(p10),
+    f0_p90_hz: finiteRound(p90),
+    f0_range_semitones: finiteRound(rangeSemitones),
+    adjacent_jump_p95_semitones: finiteRound(adjacentJumpP95),
+    large_adjacent_jump_ratio: finiteRound(largeJumpRatio),
+    flat_contour_review_signal: flatReviewSignal,
+    unstable_contour_review_signal: unstableReviewSignal,
+    points,
+  };
 }
 
 function normalizeText(value) {
@@ -231,6 +444,9 @@ export function analyzePcm16Audio(
     tailEnergy.rms_dbfs >= -24 &&
     amplitudeToDbfs(finalSampleAmplitude) !== null &&
     amplitudeToDbfs(finalSampleAmplitude) >= -18;
+  const pitchContour = analyzePitchContour(pcm, sampleRate, {
+    activeThresholdDbfs,
+  });
 
   return {
     qualification: "energy_gated_pcm_proxy_not_perceptual_proof",
@@ -270,6 +486,7 @@ export function analyzePcm16Audio(
     final_20ms_rms_dbfs: finiteRound(tailEnergy.rms_dbfs),
     final_sample_dbfs: finiteRound(amplitudeToDbfs(finalSampleAmplitude)),
     possible_tail_cutoff: possibleTailCutoff,
+    pitch_contour: pitchContour,
     frame_rms_dbfs: frameRmsDbfs.map((value) => finiteRound(value)),
   };
 }
@@ -293,6 +510,12 @@ export function assessVoiceQuality({ text, audioMetrics }) {
   }
   if ((audioMetrics?.long_internal_silences?.length ?? 0) > 0) {
     reviewReasons.push("long_internal_silence_requires_contextual_review");
+  }
+  if (audioMetrics?.pitch_contour?.flat_contour_review_signal) {
+    reviewReasons.push("pitch_contour_flat_requires_perceptual_review");
+  }
+  if (audioMetrics?.pitch_contour?.unstable_contour_review_signal) {
+    reviewReasons.push("pitch_contour_unstable_requires_perceptual_review");
   }
   const speechRate = audioMetrics?.speech_rate_wpm;
   if (Number.isFinite(speechRate) && (speechRate < 75 || speechRate > 250)) {
