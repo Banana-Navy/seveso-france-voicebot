@@ -73,6 +73,10 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(css, /--page-gutter:[^;]*2rem/);
   assert.match(css, /--section-heading-size/);
   assert.match(css, /@media \(max-width: 680px\)/);
+  assert.match(css, /@media \(min-width: 681px\)[\s\S]*?\.voice-modal-panel\s*\{[\s\S]*?width:\s*min\(720px, 50vw\);[\s\S]*?max-width:\s*50vw;[\s\S]*?max-height:\s*calc\(100dvh - 48px\);/);
+  assert.match(css, /\.voice-modal\[open\]\s*\{[\s\S]*?display:\s*grid;[\s\S]*?place-items:\s*center;/);
+  assert.match(css, /\.voice-modal-panel\s*\{[\s\S]*?overflow:\s*hidden auto;[\s\S]*?overscroll-behavior:\s*contain;/);
+  assert.match(css, /@media \(max-width: 680px\)[\s\S]*?\.voice-modal-panel\s*\{[\s\S]*?width:\s*100%;[\s\S]*?min-height:\s*100dvh;/);
   assert.match(css, /\.technology-copy\s*\{\s*order:\s*1;/);
   assert.match(css, /\.technology-image\s*\{\s*order:\s*2;/);
   assert.match(css, /\.technology-cta\s*\{\s*order:\s*3;/);
@@ -100,8 +104,9 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(voicebotModal, /const startingRef = useRef\(false\)/);
   assert.match(voicebotModal, /const \[startPending, setStartPending\] = useState\(false\)/);
   assert.match(voicebotModal, /if \(!configured \|\| !consent \|\| connecting \|\| connected \|\| startingRef\.current\) return/);
-  assert.match(voicebotModal, /await startSession\(\{/);
-  assert.doesNotMatch(voicebotModal, /connectionType:\s*["']websocket["']/);
+  assert.match(voicebotModal, /startSession\(\{/);
+  assert.doesNotMatch(voicebotModal, /await startSession\(\{/);
+  assert.match(voicebotModal, /connectionType:\s*["']websocket["']/);
   assert.match(layout, /<html lang="fr">/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });

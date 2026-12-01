@@ -79,7 +79,7 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     onClose();
   }, [endSession, onClose]);
 
-  async function start() {
+  function start() {
     if (!configured || !consent || connecting || connected || startingRef.current) return;
     startingRef.current = true;
     setStartPending(true);
@@ -96,8 +96,9 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     }
 
     try {
-      await startSession({
+      startSession({
         agentId: PUBLIC_AGENT_ID,
+        connectionType: "websocket",
         overrides: { agent: { language: "fr" } },
         onConnect: () => {
           setStartPending(false);

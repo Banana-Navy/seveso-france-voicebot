@@ -1334,15 +1334,26 @@ main {
 /* Voicebot modal */
 
 .voice-modal {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
   width: 100vw;
+  width: 100dvw;
   max-width: none;
   height: 100vh;
+  height: 100dvh;
   max-height: none;
   margin: 0;
   border: 0;
   padding: 24px;
+  overflow: hidden;
   background: rgba(4, 8, 12, 0.72);
   color: var(--ink);
+}
+
+.voice-modal[open] {
+  display: grid;
+  place-items: center;
 }
 
 .voice-modal::backdrop {
@@ -1352,11 +1363,14 @@ main {
 
 .voice-modal-panel {
   position: relative;
+  isolation: isolate;
   display: flex;
   width: min(100%, 720px);
   min-height: min(760px, calc(100vh - 48px));
+  min-height: min(760px, calc(100dvh - 48px));
   margin: auto;
   overflow: hidden auto;
+  overscroll-behavior: contain;
   flex-direction: column;
   align-items: center;
   border-radius: 18px;
@@ -1619,6 +1633,20 @@ main {
   font-size: 9px;
   letter-spacing: 0.02em;
   text-align: center;
+}
+
+@media (min-width: 681px) {
+  .voice-modal-panel {
+    width: min(720px, 50vw);
+    max-width: 50vw;
+    height: min(820px, calc(100dvh - 48px));
+    min-height: 0;
+    max-height: calc(100dvh - 48px);
+  }
+
+  .voice-modal-heading h2 {
+    font-size: clamp(34px, 3.2vw, 52px);
+  }
 }
 
 @keyframes orb-pulse {
