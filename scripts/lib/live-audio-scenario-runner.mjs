@@ -114,6 +114,7 @@ export function parseLiveAudioArgs(argumentsList) {
     suite: "content",
     ids: null,
     maxLatencyMs: 850,
+    maxAttempts: 2,
     voiceFr: process.env.ELEVENLABS_TEST_VOICE_FR?.trim() || "Thomas",
     voiceEn: process.env.ELEVENLABS_TEST_VOICE_EN?.trim() || "Samantha",
     help: false,
@@ -135,6 +136,12 @@ export function parseLiveAudioArgs(argumentsList) {
         argument.slice("--max-latency-ms=".length),
         "--max-latency-ms",
         { maximum: 60_000 },
+      );
+    } else if (argument.startsWith("--max-attempts=")) {
+      options.maxAttempts = positiveInteger(
+        argument.slice("--max-attempts=".length),
+        "--max-attempts",
+        { maximum: 2 },
       );
     } else if (argument.startsWith("--voice-fr=")) {
       options.voiceFr = argument.slice("--voice-fr=".length).trim();
@@ -175,6 +182,7 @@ export function selectLiveAudioScenarios(matrix, options = {}) {
 
 export function buildLiveAudioPlan(matrix, options, { agentId }) {
   const selected = selectLiveAudioScenarios(matrix, options);
+  const maxAttempts = options.maxAttempts ?? 2;
   const content = matrix.filter((scenario) => CONTENT_GROUPS.includes(scenario.group));
   const resilience = matrix.filter((scenario) => RESILIENCE_GROUPS.includes(scenario.group));
   return {
@@ -196,6 +204,10 @@ export function buildLiveAudioPlan(matrix, options, { agentId }) {
       target_ms: options.maxLatencyMs,
       metric: "last_non_silent_input_frame_sent_to_first_agent_audio_packet_received",
       qualification: "client_observed_diagnostic_not_server_sla",
+    },
+    execution: {
+      maximum_attempts_per_scenario: maxAttempts,
+      maximum_conversations: selected.length * maxAttempts,
     },
     content_live_supported: true,
     resilience_live_supported: true,
@@ -596,6 +608,7 @@ export function runnerUsage() {
     "  --suite=all                Inventaire complet de 60 scénarios",
     "  --ids=A01,B03,D01          Sous-ensemble explicite",
     "  --max-latency-ms=850       Cible de latence client observée",
+    "  --max-attempts=1|2          Tentatives maximales par scénario (défaut : 2)",
     "  --voice-fr=Thomas          Voix macOS française pour say",
     "  --voice-en=Samantha        Voix macOS anglaise pour say",
     "  --help                     Affiche cette aide",

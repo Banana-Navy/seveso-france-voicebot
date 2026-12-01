@@ -31,6 +31,16 @@ npm run lint
 
 Le test exécute le build applicatif et les contrôles de rendu, de sécurité et de configuration du voicebot.
 
+## Synchronisation ElevenLabs par OAuth
+
+Le synchroniseur est hors-ligne et sans écriture par défaut :
+
+```bash
+npm run agent:sync:oauth
+```
+
+La préparation OAuth en lecture seule et l’application avec confirmation explicite sont décrites dans [`docs/elevenlabs-oauth-sync.md`](docs/elevenlabs-oauth-sync.md).
+
 ## Publication GitHub Pages
 
 Le workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) produit un export statique avec le bon `basePath`, puis publie l’artefact sur GitHub Pages à chaque push sur `main`.

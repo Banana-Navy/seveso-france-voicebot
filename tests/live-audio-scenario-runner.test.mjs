@@ -24,9 +24,29 @@ test("default live-audio CLI options are offline and select 46 content scenarios
   assert.equal(options.live, false);
   assert.equal(options.suite, "content");
   assert.equal(options.maxLatencyMs, 850);
+  assert.equal(options.maxAttempts, 2);
   const selected = selectLiveAudioScenarios(voicebotScenarioMatrix, options);
   assert.equal(selected.length, 46);
   assert.deepEqual([...new Set(selected.map(({ group }) => group))], ["A", "B", "C", "D", "E", "H"]);
+});
+
+test("live retry count is explicit and bounded by the daily conversation budget", () => {
+  assert.equal(parseLiveAudioArgs(["--max-attempts=1"]).maxAttempts, 1);
+  assert.equal(parseLiveAudioArgs(["--max-attempts=2"]).maxAttempts, 2);
+  assert.throws(
+    () => parseLiveAudioArgs(["--max-attempts=3"]),
+    /--max-attempts doit être un entier entre 1 et 2/u,
+  );
+
+  const plan = buildLiveAudioPlan(
+    voicebotScenarioMatrix,
+    parseLiveAudioArgs(["--suite=all", "--max-attempts=1"]),
+    { agentId: "agent_example" },
+  );
+  assert.deepEqual(plan.execution, {
+    maximum_attempts_per_scenario: 1,
+    maximum_conversations: 60,
+  });
 });
 
 test("live execution needs an explicit --live or --apply flag", () => {

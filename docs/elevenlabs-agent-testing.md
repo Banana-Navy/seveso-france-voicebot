@@ -90,9 +90,11 @@ déclencher un échec objectif ou une `review_required`, mais ne prouvent jamais
 `review_required` jusqu’à l’écoute de leurs WAV, même si les métriques
 automatiques sont propres.
 
-Une ouverture qui échoue pour une raison transitoire est rejouée une seule
-fois. Ce plafond maintient une campagne de 60 scénarios sous la limite de
-l’agent, configurée à 120 conversations par jour. La connexion aux métadonnées
-et le premier message ont des délais bornés, et chaque tentative reste visible dans
-`execution_attempts`. Une latence négative, possible lorsque du bruit continue
-après la parole utile, est exclue des percentiles et classée non comparable.
+Une ouverture qui échoue pour une raison transitoire est rejouée une seule fois
+par défaut. `--max-attempts=1` désactive cette reprise pour une campagne bornée
+à exactement 60 conversations ; c’est le mode à utiliser lorsqu’un smoke test a
+déjà consommé une partie de la limite quotidienne de 120 conversations. La
+connexion aux métadonnées et le premier message ont des délais bornés, et chaque
+tentative reste visible dans `execution_attempts`. Une latence négative, possible
+lorsque du bruit continue après la parole utile, est exclue des percentiles et
+classée non comparable.

@@ -1,5 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  posix,
+  relative,
+  resolve,
+  win32,
+} from "node:path";
 import { effectiveLiveResultStatus } from "./live-audio-scenario-runner.mjs";
 
 const STATUS_ORDER = Object.freeze([
@@ -19,6 +27,13 @@ const STATUS_LABELS = Object.freeze({
   error: "Erreur d’exécution",
   not_run: "Non exécuté",
 });
+
+const VOICE_STATUS_ORDER = Object.freeze([
+  "not_measured",
+  "passed",
+  "review_required",
+  "failed",
+]);
 
 function compact(value) {
   return String(value ?? "").replace(/\s+/gu, " ").trim();
@@ -96,7 +111,229 @@ function scenarioTitle(scenario) {
   return compact(scenario.title ?? scenario.input ?? scenario.stimulus ?? scenario.id);
 }
 
-export function buildLiveAudioMarkdownModel(report, scenarioMatrix) {
+function portablePath(value) {
+  return String(value).replaceAll("\\", "/");
+}
+
+function pathStaysInside(relativePath, pathApi) {
+  return relativePath !== ".." &&
+    !relativePath.startsWith(`..${pathApi.sep}`) &&
+    !pathApi.isAbsolute(relativePath);
+}
+
+function safePathBasename(value) {
+  const portable = portablePath(value).replace(/\/+$/u, "");
+  return posix.basename(portable) || null;
+}
+
+function relativeWavPath(file, reportDirectory) {
+  const path = String(file ?? "").trim();
+  if (!path) return null;
+
+  if (/^file:/iu.test(path)) {
+    try {
+      return safePathBasename(decodeURIComponent(new URL(path).pathname));
+    } catch {
+      return safePathBasename(path);
+    }
+  }
+
+  if (win32.isAbsolute(path)) {
+    if (reportDirectory && win32.isAbsolute(reportDirectory)) {
+      const relativePath = win32.relative(
+        win32.resolve(reportDirectory),
+        win32.resolve(path),
+      );
+      if (pathStaysInside(relativePath, win32)) {
+        return portablePath(relativePath || win32.basename(path));
+      }
+    }
+    return win32.basename(path) || null;
+  }
+
+  if (isAbsolute(path)) {
+    if (reportDirectory) {
+      const relativePath = relative(resolve(reportDirectory), resolve(path));
+      if (pathStaysInside(relativePath, { isAbsolute, sep: "/" })) {
+        return portablePath(relativePath || basename(path));
+      }
+    }
+    return basename(path) || null;
+  }
+
+  const normalizedPath = posix.normalize(portablePath(path));
+  if (
+    normalizedPath === ".." ||
+    normalizedPath.startsWith("../") ||
+    posix.isAbsolute(normalizedPath)
+  ) {
+    return safePathBasename(normalizedPath);
+  }
+  if (reportDirectory) {
+    const root = resolve(reportDirectory);
+    const candidate = resolve(root, normalizedPath);
+    const relativePath = relative(root, candidate);
+    if (!pathStaysInside(relativePath, { isAbsolute, sep: "/" })) {
+      return safePathBasename(normalizedPath);
+    }
+    return portablePath(relativePath || safePathBasename(normalizedPath));
+  }
+  return normalizedPath.replace(/^\.\//u, "");
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function normalizedVoiceStatus(quality) {
+  if (!isRecord(quality)) return "not_measured";
+  if ((quality.objective_failures?.length ?? 0) > 0) return "failed";
+  if (quality.objective_status === "failed") return "failed";
+  if ((quality.review_reasons?.length ?? 0) > 0) return "review_required";
+  if (quality.objective_status === "review_required") return "review_required";
+  if (quality.objective_status === "passed") return "passed";
+  return "not_measured";
+}
+
+function topLevelVoiceEntries(result) {
+  const voiceQuality = result?.voice_quality;
+  if (Array.isArray(voiceQuality)) {
+    return voiceQuality
+      .filter(isRecord)
+      .map((entry, index) => ({
+        event_id: entry.event_id ?? null,
+        response_ordinal: entry.response_ordinal ?? null,
+        label: Number.isFinite(entry.response_ordinal)
+          ? `audio ${entry.response_ordinal}`
+          : `audio ${index + 1}`,
+        quality: isRecord(entry.voice_quality) ? entry.voice_quality : entry,
+      }));
+  }
+  if (!isRecord(voiceQuality)) return [];
+  if (
+    Object.hasOwn(voiceQuality, "objective_status") ||
+    Object.hasOwn(voiceQuality, "audio_metrics")
+  ) {
+    return [{
+      event_id: voiceQuality.event_id ?? null,
+      response_ordinal: voiceQuality.response_ordinal ?? null,
+      label: "audio 1",
+      quality: voiceQuality,
+    }];
+  }
+  return ["opening", "response"]
+    .filter((key) => isRecord(voiceQuality[key]))
+    .map((key, index) => ({
+      event_id: null,
+      response_ordinal: index + 1,
+      label: key === "opening" ? "ouverture" : "réponse",
+      quality: voiceQuality[key],
+    }));
+}
+
+function matchingTopLevelEntry(entries, audio, index, audioCount) {
+  const eventId = audio?.event_id;
+  const ordinal = audio?.response_ordinal;
+  const exactEvent = entries.find(({ event_id: candidate }) =>
+    candidate !== null && String(candidate) === String(eventId));
+  if (exactEvent) return exactEvent;
+  const exactOrdinal = entries.find(({ response_ordinal: candidate }) =>
+    candidate !== null && String(candidate) === String(ordinal));
+  if (exactOrdinal) return exactOrdinal;
+  const semantic = index === 0
+    ? entries.find(({ label }) => label === "ouverture")
+    : index === audioCount - 1
+      ? entries.find(({ label }) => label === "réponse")
+      : null;
+  return semantic ?? entries[index] ?? null;
+}
+
+function voiceEvidence(result, reportDirectory) {
+  const topEntries = topLevelVoiceEntries(result);
+  const consumedTopEntries = new Set();
+  const audioArtifacts = Array.isArray(result?.agent_audio)
+    ? result.agent_audio.filter(isRecord)
+    : [];
+  const clips = audioArtifacts.map((audio, index) => {
+    const fallback = matchingTopLevelEntry(
+      topEntries,
+      audio,
+      index,
+      audioArtifacts.length,
+    );
+    if (fallback) consumedTopEntries.add(fallback);
+    const quality = isRecord(audio.voice_quality)
+      ? audio.voice_quality
+      : fallback?.quality ?? null;
+    const metrics = isRecord(quality?.audio_metrics) ? quality.audio_metrics : null;
+    const contour = isRecord(metrics?.pitch_contour) ? metrics.pitch_contour : null;
+    const ordinal = audio.response_ordinal;
+    return {
+      label: Number.isFinite(ordinal) ? `audio ${ordinal}` : `audio ${index + 1}`,
+      objective_status: normalizedVoiceStatus(quality),
+      speech_rate_wpm: Number.isFinite(metrics?.speech_rate_wpm)
+        ? metrics.speech_rate_wpm
+        : null,
+      f0_range_semitones: Number.isFinite(contour?.f0_range_semitones)
+        ? contour.f0_range_semitones
+        : null,
+      voiced_frame_ratio: Number.isFinite(contour?.voiced_frame_ratio)
+        ? contour.voiced_frame_ratio
+        : null,
+      flat_contour_review_signal:
+        typeof contour?.flat_contour_review_signal === "boolean"
+          ? contour.flat_contour_review_signal
+          : null,
+      unstable_contour_review_signal:
+        typeof contour?.unstable_contour_review_signal === "boolean"
+          ? contour.unstable_contour_review_signal
+          : null,
+      wav_path: relativeWavPath(audio.file ?? audio.wav ?? audio.path, reportDirectory),
+    };
+  });
+
+  for (const entry of topEntries) {
+    if (consumedTopEntries.has(entry)) continue;
+    const metrics = isRecord(entry.quality?.audio_metrics)
+      ? entry.quality.audio_metrics
+      : null;
+    const contour = isRecord(metrics?.pitch_contour) ? metrics.pitch_contour : null;
+    clips.push({
+      label: entry.label,
+      objective_status: normalizedVoiceStatus(entry.quality),
+      speech_rate_wpm: Number.isFinite(metrics?.speech_rate_wpm)
+        ? metrics.speech_rate_wpm
+        : null,
+      f0_range_semitones: Number.isFinite(contour?.f0_range_semitones)
+        ? contour.f0_range_semitones
+        : null,
+      voiced_frame_ratio: Number.isFinite(contour?.voiced_frame_ratio)
+        ? contour.voiced_frame_ratio
+        : null,
+      flat_contour_review_signal:
+        typeof contour?.flat_contour_review_signal === "boolean"
+          ? contour.flat_contour_review_signal
+          : null,
+      unstable_contour_review_signal:
+        typeof contour?.unstable_contour_review_signal === "boolean"
+          ? contour.unstable_contour_review_signal
+          : null,
+      wav_path: null,
+    });
+  }
+
+  const objectiveStatus = clips.reduce((worst, clip) =>
+    VOICE_STATUS_ORDER.indexOf(clip.objective_status) > VOICE_STATUS_ORDER.indexOf(worst)
+      ? clip.objective_status
+      : worst, "not_measured");
+  return { objective_status: objectiveStatus, clips };
+}
+
+export function buildLiveAudioMarkdownModel(
+  report,
+  scenarioMatrix,
+  { reportDirectory = report?.output_directory ?? null } = {},
+) {
   if (!report || typeof report !== "object") {
     throw new TypeError("Le rapport JSON doit être un objet.");
   }
@@ -156,6 +393,7 @@ export function buildLiveAudioMarkdownModel(report, scenarioMatrix) {
       title: scenarioTitle(scenario),
       status,
       latency_ms: latencyMs,
+      voice: voiceEvidence(result, reportDirectory),
       issues,
     };
   });
@@ -221,8 +459,51 @@ function formatLatency(value) {
   return Number.isFinite(value) ? `${formatNumber(value)} ms` : "—";
 }
 
-export function renderLiveAudioMarkdownReport(report, scenarioMatrix) {
-  const model = buildLiveAudioMarkdownModel(report, scenarioMatrix);
+function clipValues(clips, formatter) {
+  if (clips.length === 0) return "—";
+  const multiple = clips.length > 1;
+  return clips.map((clip) => {
+    const value = formatter(clip);
+    return multiple ? `${clip.label} : ${value}` : value;
+  }).join("<br>");
+}
+
+function formatVoiceRate(clips) {
+  return clipValues(clips, ({ speech_rate_wpm: value }) =>
+    Number.isFinite(value) ? formatNumber(value) : "—");
+}
+
+function formatF0Range(clips) {
+  return clipValues(clips, ({ f0_range_semitones: value }) =>
+    Number.isFinite(value) ? formatNumber(value) : "—");
+}
+
+function formatVoicedRatio(clips) {
+  return clipValues(clips, ({ voiced_frame_ratio: value }) =>
+    Number.isFinite(value) ? `${formatNumber(value * 100)} %` : "—");
+}
+
+function formatContourSignals(clips) {
+  return clipValues(clips, (clip) => {
+    const { flat_contour_review_signal: flat, unstable_contour_review_signal: unstable } = clip;
+    if (typeof flat !== "boolean" && typeof unstable !== "boolean") return "—";
+    return [
+      `plat : ${typeof flat === "boolean" ? (flat ? "oui" : "non") : "—"}`,
+      `instable : ${typeof unstable === "boolean" ? (unstable ? "oui" : "non") : "—"}`,
+    ].join(" ; ");
+  });
+}
+
+function formatWavPaths(clips) {
+  const withWav = clips.filter(({ wav_path: path }) => path);
+  if (withWav.length === 0) return "—";
+  const multiple = withWav.length > 1;
+  return withWav.map(({ label, wav_path: path }) =>
+    `${multiple ? `${label} : ` : ""}\`${path}\``).join("<br>");
+}
+
+export function renderLiveAudioMarkdownReport(report, scenarioMatrix, options = {}) {
+  const model = buildLiveAudioMarkdownModel(report, scenarioMatrix, options);
   const lines = [
     "# Rapport des scénarios audio live — SEVESO France",
     "",
@@ -281,12 +562,12 @@ export function renderLiveAudioMarkdownReport(report, scenarioMatrix) {
     "",
     "## Détail des 60 scénarios",
     "",
-    "| ID | Groupe | Catégorie | Intitulé | Statut | Latence | Échecs / avertissements |",
-    "| --- | --- | --- | --- | --- | ---: | --- |",
+    "| ID | Groupe | Catégorie | Intitulé | Statut | Latence | Statut vocal objectif | Débit (mots/minute) | Étendue F0 (demi-tons) | Ratio trames voisées | Signaux contour F0 | WAV relatifs | Échecs / avertissements |",
+    "| --- | --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | --- | --- | --- |",
   );
   for (const row of model.rows) {
     lines.push(
-      `| ${row.id} | ${row.group} | ${markdownCell(row.category)} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | ${markdownCell(row.issues.join(" ; "))} |`,
+      `| ${row.id} | ${row.group} | ${markdownCell(row.category)} | ${markdownCell(row.title)} | \`${row.status}\` | ${formatLatency(row.latency_ms)} | \`${row.voice.objective_status}\` | ${formatVoiceRate(row.voice.clips)} | ${formatF0Range(row.voice.clips)} | ${formatVoicedRatio(row.voice.clips)} | ${formatContourSignals(row.voice.clips)} | ${formatWavPaths(row.voice.clips)} | ${markdownCell(row.issues.join(" ; "))} |`,
     );
   }
 
@@ -299,6 +580,9 @@ export function renderLiveAudioMarkdownReport(report, scenarioMatrix) {
     "- `inconclusive` exige les preuves manquantes, notamment l’écoute des fichiers audio lorsque nécessaire.",
     "- `not_run` signale un scénario absent du JSON ; il n’est pas assimilé à une réussite.",
     "- Les échecs, avertissements et motifs d’inconclusivité sont repris sans être masqués.",
+    "- Le statut vocal objectif agrège les clips du scénario selon la priorité `failed` > `review_required` > `passed` ; `not_measured` signifie qu’aucun contrôle vocal objectif exploitable n’est présent.",
+    "- Le débit, l’étendue F0, le ratio de trames voisées et les signaux de contour sont des mesures par clip ; ils ne constituent pas une preuve perceptive de l’intonation.",
+    "- Les chemins WAV sont relatifs au dossier du rapport. Les tableaux de trames brutes et les points du contour F0 ne sont jamais inclus.",
   );
   return `${lines.join("\n")}\n`;
 }
@@ -309,7 +593,9 @@ export async function writeLiveAudioMarkdownReportFromJson(
   markdownPath = resolve(dirname(reportJsonPath), "report.md"),
 ) {
   const report = JSON.parse(await readFile(reportJsonPath, "utf8"));
-  const markdown = renderLiveAudioMarkdownReport(report, scenarioMatrix);
+  const markdown = renderLiveAudioMarkdownReport(report, scenarioMatrix, {
+    reportDirectory: dirname(markdownPath),
+  });
   await writeFile(markdownPath, markdown);
   return markdownPath;
 }

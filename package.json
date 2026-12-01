@@ -16,6 +16,8 @@
     "agent:plan": "node scripts/create-elevenlabs-agent.mjs",
     "agent:create": "node scripts/create-elevenlabs-agent.mjs",
     "agent:sync": "node scripts/sync-elevenlabs-agent.mjs",
+    "agent:sync:oauth": "node scripts/sync-elevenlabs-agent-oauth.mjs",
+    "agent:sync:oauth:prepare": "node scripts/sync-elevenlabs-agent-oauth.mjs --prepare",
     "agent:verify": "node scripts/verify-elevenlabs-agent.mjs",
     "agent:benchmark": "node scripts/benchmark-live-audio.mjs",
     "agent:live-scenarios": "node scripts/run-live-audio-scenarios.mjs",

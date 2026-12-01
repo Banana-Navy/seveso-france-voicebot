@@ -72,7 +72,7 @@ const scenarioTimeoutMilliseconds = 90_000;
 const openingTimeoutMilliseconds = 30_000;
 const connectionSetupTimeoutMilliseconds = 20_000;
 const connectionHandshakeTimeoutMilliseconds = 15_000;
-const maximumScenarioAttempts = 2;
+const maximumScenarioAttempts = options.maxAttempts;
 let latestSocketAwaitingMetadata = null;
 
 function registerSocketAwaitingMetadata(socket) {
