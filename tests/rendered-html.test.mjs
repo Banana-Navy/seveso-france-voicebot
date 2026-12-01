@@ -48,8 +48,9 @@ test("keeps supplied imagery, responsive styles and French official sources wire
   assert.match(page, /scenario-intro[\s\S]*VoicebotTrigger[\s\S]*Tester le voicebot/);
   assert.doesNotMatch(page, /Voir les bons réflexes/);
   assert.doesNotMatch(page, /circle-arrow|Tester le scénario/);
-  assert.match(page, /footer-logo-link[\s\S]*href="https:\/\/banana-navy\.ai\/fr\/"/);
+  assert.match(page, /footer-brand-mark[\s\S]*footer-logo-link[\s\S]*href="https:\/\/banana-navy\.ai\/fr\/"[\s\S]*banana-navy\.ai/);
   assert.match(page, /aria-label="Visiter le site officiel de Banana Navy"/);
+  assert.doesNotMatch(page, /footer-explore|>EXPLORER<|>Confidentialité<|>Mentions légales</);
   assert.match(page, /La technologie[\s\S]*au service du lien/);
   assert.doesNotMatch(page, /Démonstration · scénario fictif/);
   const revealKeys = [...page.matchAll(/data-reveal="([^"]+)"/g)].map((match) => match[1]);

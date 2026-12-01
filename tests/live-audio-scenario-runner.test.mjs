@@ -559,11 +559,33 @@ test("G02 validates retained speech without applying the normal-turn latency SLA
       target_latency_ms: null,
       non_sla_response_latency_ms: 820,
       speech_during_opening: true,
+      interruption_event_count: 0,
     },
     maxLatencyMs: 850,
   });
   assert.equal(validation.status, "passed");
   assert.equal(validation.latency_target_met, null);
+});
+
+test("G02 fails if ElevenLabs interrupts the protected opening", () => {
+  const scenario = voicebotScenarioMatrix.find(({ id }) => id === "G02");
+  const validation = validateResilienceResult({
+    scenario,
+    evidence: {
+      opening_count: 1,
+      opening_text: EXACT_RESPONSES.OUVERTURE,
+      user_transcripts: ["Il y a de la fumée dehors."],
+      agent_responses: [EXACT_RESPONSES.ABRI_GUIDEE],
+      target_latency_ms: null,
+      non_sla_response_latency_ms: 820,
+      speech_during_opening: true,
+      interruption_event_count: 1,
+    },
+    maxLatencyMs: 850,
+  });
+
+  assert.equal(validation.status, "failed");
+  assert.ok(validation.failures.includes("opening_interruption_event_observed"));
 });
 
 test("G02 tail-edge signal remains a review warning, never a false failure or pass", () => {

@@ -336,15 +336,18 @@ export default function Home() {
       <footer className="site-footer" data-reveal="footer">
         <div className="shell footer-grid">
           <div className="footer-brand" data-reveal-item>
-            <a
-              className="footer-logo-link"
-              href="https://banana-navy.ai/fr/"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Visiter le site officiel de Banana Navy"
-            >
+            <div className="footer-brand-mark">
               <img src={asset("/brand/banana-navy-logo.png")} alt="Banana Navy" width="400" height="238" loading="lazy" />
-            </a>
+              <a
+                className="footer-logo-link"
+                href="https://banana-navy.ai/fr/"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Visiter le site officiel de Banana Navy"
+              >
+                banana-navy.ai ↗
+              </a>
+            </div>
             <div>
               <h2 className="masked-title section-title">
                 <TitleLines lines={[{ text: "VOICE AGENTS" }, { text: "& AGENTIC" }, { text: "SYSTEMS" }]} />
@@ -360,13 +363,6 @@ export default function Home() {
               <li><span>03</span>Données live explicitement séparées</li>
               <li><span>04</span>Relais humain prévu par conception</li>
             </ol>
-          </div>
-          <div className="footer-explore" data-reveal-item>
-            <p className="footer-label">EXPLORER</p>
-            <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Banana Navy</a>
-            <a href="#sources">Sources officielles</a>
-            <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Confidentialité</a>
-            <a href="https://banana-navy.ai/fr/" target="_blank" rel="noreferrer">Mentions légales</a>
           </div>
           <address className="footer-contact" data-reveal-item>
             <p className="footer-label">LET&apos;S TALK</p>

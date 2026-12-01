@@ -818,6 +818,9 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
       if (evidence.speech_during_opening !== true) {
         failures.push("speech_was_not_injected_during_opening");
       }
+      if ((evidence.interruption_event_count ?? 0) !== 0) {
+        failures.push("opening_interruption_event_observed");
+      }
       break;
     case "G03":
       if (transcriptTexts.length !== 1) failures.push("user_transcript_count_not_one");

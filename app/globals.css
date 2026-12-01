@@ -1193,7 +1193,7 @@ main {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 2.1fr 1.05fr 0.65fr 0.92fr;
+  grid-template-columns: 2.1fr 1.05fr 0.92fr;
   gap: 56px;
 }
 
@@ -1203,22 +1203,36 @@ main {
   gap: 38px;
 }
 
-.footer-logo-link {
-  display: block;
-  width: fit-content;
-  height: fit-content;
-  border-radius: 4px;
+.footer-brand-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
 }
 
-.footer-logo-link > img {
+.footer-brand-mark > img {
   display: block;
   width: 118px;
   filter: brightness(0) invert(1);
 }
 
+.footer-logo-link {
+  border-radius: 3px;
+  color: var(--signal-orange);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+
+.footer-logo-link:hover {
+  color: #ff7a33;
+}
+
 .footer-logo-link:focus-visible {
   outline: 2px solid var(--signal-orange);
-  outline-offset: 8px;
+  outline-offset: 5px;
 }
 
 .footer-brand h2 {
@@ -1268,19 +1282,6 @@ main {
   font-weight: 700;
 }
 
-.footer-explore {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.footer-explore a {
-  margin-bottom: 14px;
-  color: #898c90;
-  font-size: 12px;
-}
-
-.footer-explore a:hover,
 .footer-contact a:hover {
   color: #fff;
 }
@@ -2583,7 +2584,7 @@ main {
     gap: 22px;
   }
 
-  .footer-logo-link > img {
+  .footer-brand-mark > img {
     width: 76px;
   }
 
@@ -2648,7 +2649,7 @@ main {
     grid-template-columns: 1fr;
   }
 
-  .footer-logo-link > img {
+  .footer-brand-mark > img {
     width: 82px;
   }
 }
@@ -3108,15 +3109,15 @@ main {
     transform: translate3d(0, 0, 0) scale(1);
   }
 
-  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item]:not(.is-visible) .footer-logo-link > img {
+  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item]:not(.is-visible) .footer-brand-mark > img {
     transform: scale(0.84) rotate(-4deg);
   }
 
-  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item] .footer-logo-link > img {
+  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item] .footer-brand-mark > img {
     transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item].is-visible .footer-logo-link > img {
+  .reveal-ready.reveal-mobile [data-reveal="footer"] .footer-brand[data-reveal-item].is-visible .footer-brand-mark > img {
     transform: scale(1) rotate(0);
   }
 }

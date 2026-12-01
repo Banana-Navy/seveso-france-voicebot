@@ -24,6 +24,7 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(payload.conversation_config.turn.transcribe_on_disabled_interruptions, true);
   assert.equal(payload.conversation_config.vad.background_voice_detection, true);
   assert.equal(payload.conversation_config.agent.disable_first_message_interruptions, true);
+  assert.ok(payload.conversation_config.conversation.client_events.includes("interruption"));
   assert.equal(payload.conversation_config.tts.stability, 0.68);
   assert.equal(Object.hasOwn(payload.conversation_config.tts, "speed"), false);
   assert.equal(prompt.built_in_tools.skip_turn.type, "system");
