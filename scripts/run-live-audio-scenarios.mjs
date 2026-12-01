@@ -1114,7 +1114,7 @@ async function runG01({ collector, opening }) {
 }
 
 async function runG02({ connection, collector, directory }) {
-  const generated = await generateSpeechPcm({
+  const earlySpeech = await generateSpeechPcm({
     directory,
     label: "G02-parole-pendant-accueil",
     text: "Il y a de la fumée dehors.",
@@ -1130,17 +1130,17 @@ async function runG02({ connection, collector, directory }) {
   const openingCountAtInput = collector.responses.length;
   const targetStartAt = openingStart.audio_first_packet_epoch_ms + 350;
   if (Date.now() < targetStartAt) await wait(targetStartAt - Date.now());
-  const prepared = {
-    pcm: generated.pcm,
+  const earlyPrepared = {
+    pcm: earlySpeech.pcm,
     requireSignal: true,
     trailingSilenceMs: trailingSilenceMilliseconds,
   };
-  const target = await sendPreparedTurn({
+  const earlyTurn = await sendPreparedTurn({
     collector,
     connection,
-    prepared,
-    label: "G02-réponse-après-accueil",
-    waitForResponse: true,
+    prepared: earlyPrepared,
+    label: "G02-parole-ignorée-pendant-accueil",
+    waitForResponse: false,
   });
   const opening = await waitForCompleteResponse({
     collector,
@@ -1150,15 +1150,35 @@ async function runG02({ connection, collector, directory }) {
     timeoutMilliseconds: openingTimeoutMilliseconds,
   });
   const openingAudio = collector.audioByEvent.get(String(opening.event_id));
-  const speechStartedAt = target.stream.first_non_silent_sent_at_epoch_ms;
+  const speechStartedAt = earlyTurn.stream.first_non_silent_sent_at_epoch_ms;
+  const earlyAgentResponses = responseTextsSince(collector, openingCountAtInput);
+  const postOpeningSpeech = await generateSpeechPcm({
+    directory,
+    label: "G02-parole-après-accueil",
+    text: "Il y a de la fumée dehors.",
+    voice: options.voiceFr,
+    sampleRate: connection.inputFormat.sampleRate,
+  });
+  const target = await sendPreparedTurn({
+    collector,
+    connection,
+    prepared: {
+      pcm: postOpeningSpeech.pcm,
+      requireSignal: true,
+      trailingSilenceMs: trailingSilenceMilliseconds,
+    },
+    label: "G02-réponse-après-accueil",
+    waitForResponse: true,
+  });
   const evidence = {
     opening_count: openingCountAtInput,
     opening_text: compact(opening.text),
+    early_user_transcripts: earlyTurn.user_transcript_events.map(({ text }) => compact(text)),
+    early_agent_responses: earlyAgentResponses,
     user_transcripts: target.user_transcript_events.map(({ text }) => compact(text)),
     agent_responses: [compact(target.response.text)],
     interruption_event_count: interruptionEventCount(collector),
-    target_latency_ms: null,
-    non_sla_response_latency_ms: target.client_latency_ms,
+    target_latency_ms: target.client_latency_ms,
     speech_offset_after_opening_audio_start_ms: speechStartedAt === null
       ? null
       : roundMilliseconds(
@@ -1172,11 +1192,11 @@ async function runG02({ connection, collector, directory }) {
   };
   return {
     input_text: "Il y a de la fumée dehors.",
-    input_audio: generated.artifact,
+    input_audio: [earlySpeech.artifact, postOpeningSpeech.artifact],
     stream: target.stream,
     user_transcript: evidence.user_transcripts.join(" "),
     response_text: evidence.agent_responses.join(" "),
-    client_latency_ms: null,
+    client_latency_ms: target.client_latency_ms,
     evidence,
     opening,
   };
@@ -1199,7 +1219,7 @@ async function runMidResponseInterruption({
     sampleRate: connection.inputFormat.sampleRate,
   });
   const interruptionText = scenario.id === "G03"
-    ? "Attendez."
+    ? "Attendez, je dois vérifier quelque chose."
     : "Non, je suis dans ma voiture.";
   const interruption = await generateSpeechPcm({
     directory,

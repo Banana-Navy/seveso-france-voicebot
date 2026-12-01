@@ -15,9 +15,14 @@ import {
 import {
   type DisconnectionDetails,
   useConversationControls,
+  useConversationInput,
   useConversationStatus,
 } from "@elevenlabs/react";
 import { PUBLIC_AGENT_ID } from "@/config/public-agent";
+import {
+  createVoicebotOpeningGuard,
+  VOICEBOT_OPENING_TIMEOUT_MS,
+} from "@/components/voicebot-opening-guard";
 
 type VoicebotModalContextValue = { openVoicebot: () => void };
 
@@ -47,13 +52,18 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   const endedRef = useRef(false);
   const startingRef = useRef(false);
   const receivedReplyRef = useRef(false);
+  const openingGuardRef = useRef(createVoicebotOpeningGuard());
+  const openingTimeoutRef = useRef<number | null>(null);
+  const sessionSequenceRef = useRef(0);
   const { startSession, endSession, sendUserMessage } = useConversationControls();
+  const { setMuted } = useConversationInput();
   const { status, message: remoteError } = useConversationStatus();
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [question, setQuestion] = useState("");
   const [hadConnected, setHadConnected] = useState(false);
   const [startPending, setStartPending] = useState(false);
+  const [openingComplete, setOpeningComplete] = useState(false);
 
   const connected = status === "connected";
   const connecting = status === "connecting" || startPending;
@@ -65,19 +75,27 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     window.requestAnimationFrame(() => closeRef.current?.focus());
   }, []);
 
+  const clearOpeningTimeout = useCallback(() => {
+    if (openingTimeoutRef.current === null) return;
+    window.clearTimeout(openingTimeoutRef.current);
+    openingTimeoutRef.current = null;
+  }, []);
+
   useEffect(() => () => {
+    clearOpeningTimeout();
     if (endedRef.current) return;
     endedRef.current = true;
     endSession();
-  }, [endSession]);
+  }, [clearOpeningTimeout, endSession]);
 
   const finish = useCallback(() => {
+    clearOpeningTimeout();
     if (!endedRef.current) {
       endedRef.current = true;
       endSession();
     }
     onClose();
-  }, [endSession, onClose]);
+  }, [clearOpeningTimeout, endSession, onClose]);
 
   function start() {
     if (!configured || !consent || connecting || connected || startingRef.current) return;
@@ -87,6 +105,10 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     setHadConnected(false);
     endedRef.current = false;
     receivedReplyRef.current = false;
+    openingGuardRef.current = createVoicebotOpeningGuard();
+    clearOpeningTimeout();
+    const sessionSequence = ++sessionSequenceRef.current;
+    setOpeningComplete(false);
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       startingRef.current = false;
@@ -101,14 +123,51 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
         connectionType: "websocket",
         overrides: { agent: { language: "fr" } },
         onConnect: () => {
+          try {
+            setMuted(true);
+          } catch (cause) {
+            startingRef.current = false;
+            setStartPending(false);
+            endedRef.current = true;
+            endSession();
+            const message = cause instanceof Error ? cause.message : "Protection du message d’accueil impossible";
+            setError(sessionErrorMessage(message));
+            return;
+          }
+          startingRef.current = false;
           setStartPending(false);
           setError("");
           setHadConnected(true);
+          openingTimeoutRef.current = window.setTimeout(() => {
+            if (sessionSequence !== sessionSequenceRef.current || endedRef.current) return;
+            if (!openingGuardRef.current.fail()) return;
+            openingTimeoutRef.current = null;
+            endedRef.current = true;
+            endSession();
+            setOpeningComplete(false);
+            setError("Le message d’accueil n’a pas pu être lu. Relancez la conversation.");
+          }, VOICEBOT_OPENING_TIMEOUT_MS);
+        },
+        onModeChange: ({ mode }) => {
+          if (sessionSequence !== sessionSequenceRef.current || endedRef.current) return;
+          const transition = openingGuardRef.current.onMode(mode);
+          if (!transition.completedNow) return;
+          clearOpeningTimeout();
+          try {
+            setMuted(false);
+            setOpeningComplete(true);
+          } catch (cause) {
+            endedRef.current = true;
+            endSession();
+            const message = cause instanceof Error ? cause.message : "Activation du microphone impossible";
+            setError(sessionErrorMessage(message));
+          }
         },
         onMessage: ({ role }) => {
           if (role === "agent") receivedReplyRef.current = true;
         },
         onDisconnect: (details) => {
+          clearOpeningTimeout();
           startingRef.current = false;
           setStartPending(false);
           if (endedRef.current) return;
@@ -117,8 +176,14 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
           }
         },
         onError: (message) => {
+          clearOpeningTimeout();
           startingRef.current = false;
           setStartPending(false);
+          if (!endedRef.current) {
+            openingGuardRef.current.fail();
+            endedRef.current = true;
+            endSession();
+          }
           setError(sessionErrorMessage(message));
         },
       });
@@ -131,6 +196,7 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   }
 
   function stop() {
+    clearOpeningTimeout();
     startingRef.current = false;
     setStartPending(false);
     if (!endedRef.current) {
@@ -142,7 +208,7 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   function sendText(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = question.trim();
-    if (!connected || !value) return;
+    if (!connected || !openingComplete || !value) return;
     sendUserMessage(value);
     setQuestion("");
   }
@@ -185,9 +251,17 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="voice-session-card">
-          <p className="voice-session-greeting">« Bonjour. Vous êtes avec le voicebot Seveso France. Décrivez-moi brièvement la situation. »</p>
+          <p className="voice-session-greeting">« Bonjour. Vous êtes avec le voicebot Seveso France. Cette démonstration ne remplace pas les secours et ne dispose pas de données en temps réel. Décrivez-moi brièvement la situation. »</p>
           <p className="voice-session-status" aria-live="polite">
-            {connected ? "Micro actif — le voicebot vous écoute" : connecting ? "Connexion en cours…" : hadConnected ? "Conversation terminée" : "Prêt à démarrer"}
+            {connected
+              ? openingComplete
+                ? "Micro actif — le voicebot vous écoute"
+                : "Accueil en cours — le micro s’active juste après"
+              : connecting
+                ? "Connexion en cours…"
+                : hadConnected
+                  ? "Conversation terminée"
+                  : "Prêt à démarrer"}
           </p>
 
           {!connected && !connecting ? (
@@ -213,11 +287,11 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
             id="voice-text-question"
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Ou écrivez votre question…"
-            disabled={!connected}
+            placeholder={openingComplete ? "Ou écrivez votre question…" : "Disponible après le message d’accueil…"}
+            disabled={!connected || !openingComplete}
             autoComplete="off"
           />
-          <button type="submit" aria-label="Envoyer la question" disabled={!connected || !question.trim()}>→</button>
+          <button type="submit" aria-label="Envoyer la question" disabled={!connected || !openingComplete || !question.trim()}>→</button>
         </form>
 
         {displayedError ? <p className="voice-modal-error" role="alert">{displayedError}</p> : null}

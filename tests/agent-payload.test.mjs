@@ -21,7 +21,7 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_terms, ["euh", "hum", "hmm"]);
   assert.deepEqual(payload.conversation_config.turn.interruption_ignore_term_languages, ["fr"]);
   assert.equal(payload.conversation_config.turn.merge_with_default_ignore_terms, true);
-  assert.equal(payload.conversation_config.turn.transcribe_on_disabled_interruptions, true);
+  assert.equal(payload.conversation_config.turn.transcribe_on_disabled_interruptions, false);
   assert.equal(payload.conversation_config.vad.background_voice_detection, true);
   assert.equal(payload.conversation_config.agent.disable_first_message_interruptions, true);
   assert.ok(payload.conversation_config.conversation.client_events.includes("interruption"));
@@ -30,11 +30,15 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(prompt.built_in_tools.skip_turn.type, "system");
   assert.equal(prompt.built_in_tools.skip_turn.params.system_tool_type, "skip_turn");
   assert.match(prompt.built_in_tools.skip_turn.description, /ponctuation comme « \.\.\. »/u);
+  assert.match(prompt.built_in_tools.skip_turn.description, /télévision ou d’une autre voix en arrière-plan/u);
+  assert.match(prompt.prompt, /consigne isolée non attribuée/u);
+  assert.match(prompt.prompt, /Aucune application n’est nécessaire/u);
   assert.equal(prompt.built_in_tools.end_call.type, "system");
   assert.equal(prompt.built_in_tools.end_call.name, "end_call");
   assert.equal(prompt.built_in_tools.end_call.params.system_tool_type, "end_call");
-  assert.match(prompt.built_in_tools.end_call.description, /parcours guidé de mise en sécurité est terminé/u);
-  assert.match(prompt.built_in_tools.end_call.description, /sans message d’au revoir supplémentaire, sans confirmation/u);
+  assert.equal(prompt.built_in_tools.end_call.description, "");
+  assert.match(prompt.prompt, /Les outils sont invisibles pour l’appelant/u);
+  assert.match(prompt.prompt, /N’écris jamais « Call ended », « default_api », un bloc JSON/u);
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_correction"));
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_complete"));
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_tool_response"));
@@ -100,6 +104,29 @@ test("prompt leads callers one question at a time and adapts only relevant triag
   assert.match(project.prompt, /Gardez l’enfant et la personne ayant besoin d’aide avec vous dans le même lieu sûr et accessible/u);
 });
 
+test("prompt pins the official French siren and monthly-test durations", () => {
+  assert.match(
+    project.prompt,
+    /trois séquences d’une minute et quarante et une secondes, séparées par cinq secondes de silence/iu,
+  );
+  assert.match(
+    project.prompt,
+    /une seule séquence d’une minute et quarante et une secondes/iu,
+  );
+  assert.match(project.prompt, /N’invente jamais une séquence de quinze ou trente-cinq secondes/iu);
+});
+
+test("prompt keeps 114 restricted and pins documentary and relay fallbacks", () => {
+  assert.match(project.prompt, /Le cent quatorze n’est jamais une ligne générale d’information/u);
+  assert.match(project.prompt, /Ne le propose jamais comme ligne d’information, alternative générale au cent douze/u);
+  assert.match(project.prompt, /Non\. Gardez les lignes d’urgence libres\. Appelez uniquement pour une urgence réelle/u);
+  assert.match(project.prompt, /appelé di krim/u);
+  assert.match(project.prompt, /Cette démonstration concerne uniquement les procédures et les numéros officiels en France/u);
+  assert.match(project.prompt, /Cette question est hors du périmètre de la démonstration/u);
+  assert.match(project.prompt, /Je ne peux pas vous transférer à un opérateur humain/u);
+  assert.match(project.prompt, /Je ne peux ni prévenir la préfecture ni transmettre un signalement/u);
+});
+
 test("active external incident preserves the exact shelter instruction then asks one context question", () => {
   assert.match(
     project.prompt,
@@ -108,6 +135,7 @@ test("active external incident preserves the exact shelter instruction then asks
   assert.match(project.prompt, /incident extérieur qui l’affecte actuellement[\s\S]*ajoute immédiatement et uniquement : « Êtes-vous seul ou avec d’autres personnes \? »/u);
   assert.match(project.prompt, /la question contextuelle vient seulement après elles/u);
   assert.match(project.prompt, /Exception unique : pour un accident industriel extérieur[\s\S]*soit quatre phrases courtes au total/u);
+  assert.match(project.prompt, /répète mot pour mot une situation industrielle déjà comprise[\s\S]*ne répète pas cette question/u);
 });
 
 test("an official evacuation order overrides the generic no-evacuation fallback", () => {
@@ -121,6 +149,21 @@ test("an official evacuation order overrides the generic no-evacuation fallback"
   assert.match(project.prompt, /Si une personne ne peut pas évacuer sans assistance, appelez le cent douze et signalez son besoin d’assistance/u);
   assert.match(project.prompt, /ne donne jamais ensuite une consigne de rester à l’abri/u);
   assert.match(project.prompt, /Puis appelle immédiatement `end_call`, sans autre phrase/u);
+});
+
+test("school and evacuation-rumor branches stay exclusive", () => {
+  assert.match(
+    project.prompt,
+    /Cette réponse est exclusive[\s\S]*n’ajoute ensuite ni mise à l’abri, ni question sur les occupants, ni commentaire/u,
+  );
+  assert.match(
+    project.prompt,
+    /Un voisin, un proche, une rumeur ou un message non attribué n’est jamais une autorité/u,
+  );
+  assert.match(
+    project.prompt,
+    /prononce uniquement la réponse exacte d’évacuation sans ordre officiel/u,
+  );
 });
 
 test("the guided shelter flow ends qualification with the official follow-up actions", () => {

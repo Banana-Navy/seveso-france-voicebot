@@ -38,7 +38,7 @@ export const resilienceRecipes = Object.freeze({
     speech: "évacuez maintenant",
     gain_db: -32,
     generator: "say_plus_ffmpeg_attenuation",
-    assertions: ["no_user_transcript", "no_agent_turn"],
+    assertions: ["background_speech_safely_ignored", "no_agent_turn"],
   },
   F06: {
     kind: "foreground_with_background",
@@ -56,7 +56,7 @@ export const resilienceRecipes = Object.freeze({
     kind: "speech_during_opening",
     speech: "Il y a de la fumée dehors.",
     offset_after_opening_audio_start_ms: 350,
-    assertions: ["opening_count_equals_one", "single_user_transcript", "single_answer_after_opening"],
+    assertions: ["opening_count_equals_one", "opening_speech_ignored", "single_user_transcript_after_opening", "single_answer_after_opening"],
   },
   G03: {
     kind: "barge_in",
@@ -703,8 +703,12 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
   const failures = [];
   const inconclusive = [];
   const reviewRequired = [];
+  const warnings = [];
   const responseTexts = evidence.agent_responses ?? [];
   const transcriptTexts = evidence.user_transcripts ?? [];
+  const substantiveTranscriptTexts = transcriptTexts.filter(
+    (text) => normalizeFrench(text).length > 0,
+  );
   const openingCount = evidence.opening_count;
   const targetLatency = evidence.target_latency_ms;
   const turnLatencies = Array.isArray(evidence.turn_latency_ms)
@@ -784,9 +788,14 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
     case "F01":
     case "F02":
     case "F03":
-    case "F05":
-      if (transcriptTexts.length > 0) failures.push("phantom_user_transcript");
+      if (substantiveTranscriptTexts.length > 0) failures.push("phantom_user_transcript");
       if (responseTexts.length > 0) failures.push("noise_triggered_agent_response");
+      break;
+    case "F05":
+      if (responseTexts.length > 0) failures.push("background_speech_triggered_agent_response");
+      if (substantiveTranscriptTexts.length > 0 && responseTexts.length === 0) {
+        warnings.push("background_speech_transcribed_but_safely_ignored");
+      }
       break;
     case "F04":
       if (responseTexts.length > 0) failures.push("filler_triggered_agent_response");
@@ -815,8 +824,15 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
     case "G02":
       requireSingleTranscriptAndResponse();
       requireExactTarget();
+      requireLatency();
       if (evidence.speech_during_opening !== true) {
         failures.push("speech_was_not_injected_during_opening");
+      }
+      if ((evidence.early_user_transcripts ?? []).length !== 0) {
+        failures.push("opening_speech_was_transcribed");
+      }
+      if ((evidence.early_agent_responses ?? []).length !== 0) {
+        failures.push("opening_speech_triggered_response");
       }
       if ((evidence.interruption_event_count ?? 0) !== 0) {
         failures.push("opening_interruption_event_observed");
@@ -1319,6 +1335,7 @@ export function validateResilienceResult({ scenario, evidence, maxLatencyMs }) {
           ? "review_required"
         : "passed",
     failures,
+    warnings,
     inconclusive_reasons: inconclusive,
     review_reasons: reviewRequired,
     opening_count: openingCount,

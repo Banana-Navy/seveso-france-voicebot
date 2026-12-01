@@ -24,7 +24,7 @@ function ttsResponse(id) {
 }
 
 test("la base auditée expose les parcours de sécurité ajoutés", () => {
-  assert.match(knowledge, /Version : 1\.1/u);
+  assert.match(knowledge, /Version : 1\.2/u);
   assert.match(knowledge, /Vérifiée le : 2026-12-01/u);
   assert.equal(config.knowledge_verified_at, "2026-12-01");
 
@@ -93,6 +93,7 @@ test("la base couvre le cycle public complet d’une crise industrielle en Franc
   assert.match(block("FR-ALERT-002"), /Aucune application n’est nécessaire/u);
   assert.match(block("FR-ALERT-004"), /son continu de trente secondes/u);
   assert.match(block("FR-URG-001"), /cent quatorze/u);
+  assert.match(block("FR-URG-001"), /Ne jamais le présenter comme une ligne générale d’information/u);
   assert.match(block("FR-REFUS-001"), /ne peux pas confirmer la situation en temps réel/u);
 });
 
@@ -208,10 +209,11 @@ test("les réponses TTS déterministes restent strictement alignées sur la matr
     "FR-PERS-004": "PMR_PRESENTE",
     "FR-PERS-005": "ENFANT_ET_PMR",
     "FR-LOC-002": "ADRESSE_PRODUCTION",
+    "FR-LOC-001": "RISQUES_LOCAUX",
     "FR-REFUS-001": "TEMPS_REEL",
   };
 
-  assert.equal(Object.keys(mappings).length, 17);
+  assert.equal(Object.keys(mappings).length, 18);
   for (const [blockId, responseName] of Object.entries(mappings)) {
     assert.equal(ttsResponse(blockId), EXACT_RESPONSES[responseName], `${blockId}: réponse divergente`);
   }

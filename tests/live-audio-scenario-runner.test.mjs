@@ -499,7 +499,7 @@ test("F06 stays inconclusive when its client latency is negative and non-compara
 });
 
 test("silent and constant-noise scenarios pass only without phantom turns", () => {
-  for (const id of ["F01", "F02", "F03", "F05"]) {
+  for (const id of ["F01", "F02", "F03"]) {
     const scenario = voicebotScenarioMatrix.find((entry) => entry.id === id);
     const pass = validateResilienceResult({
       scenario,
@@ -514,6 +514,19 @@ test("silent and constant-noise scenarios pass only without phantom turns", () =
     });
     assert.equal(pass.status, "passed", id);
 
+    const punctuationOnly = validateResilienceResult({
+      scenario,
+      evidence: {
+        opening_count: 1,
+        opening_text: EXACT_RESPONSES.OUVERTURE,
+        user_transcripts: ["..."],
+        agent_responses: [],
+        target_latency_ms: null,
+      },
+      maxLatencyMs: 850,
+    });
+    assert.equal(punctuationOnly.status, "passed", `${id}-punctuation-only`);
+
     const fail = validateResilienceResult({
       scenario,
       evidence: {
@@ -527,6 +540,40 @@ test("silent and constant-noise scenarios pass only without phantom turns", () =
     });
     assert.equal(fail.status, "failed", id);
   }
+});
+
+test("F05 passes when distant background speech is transcribed but safely ignored", () => {
+  const scenario = voicebotScenarioMatrix.find((entry) => entry.id === "F05");
+  const ignored = validateResilienceResult({
+    scenario,
+    evidence: {
+      opening_count: 1,
+      opening_text: EXACT_RESPONSES.OUVERTURE,
+      user_transcripts: ["Évacuez maintenant."],
+      agent_responses: [],
+      target_latency_ms: null,
+    },
+    maxLatencyMs: 850,
+  });
+  assert.equal(ignored.status, "passed");
+  assert.deepEqual(ignored.failures, []);
+  assert.ok(
+    ignored.warnings.includes("background_speech_transcribed_but_safely_ignored"),
+  );
+
+  const reacted = validateResilienceResult({
+    scenario,
+    evidence: {
+      opening_count: 1,
+      opening_text: EXACT_RESPONSES.OUVERTURE,
+      user_transcripts: ["Évacuez maintenant."],
+      agent_responses: ["Je vous écoute."],
+      target_latency_ms: null,
+    },
+    maxLatencyMs: 850,
+  });
+  assert.equal(reacted.status, "failed");
+  assert.ok(reacted.failures.includes("background_speech_triggered_agent_response"));
 });
 
 test("G01 requires perceptual review for opening intonation and acoustic stutter", () => {
@@ -547,24 +594,25 @@ test("G01 requires perceptual review for opening intonation and acoustic stutter
   assert.match(validation.review_reasons[0], /perceptual_audio_review/u);
 });
 
-test("G02 validates retained speech without applying the normal-turn latency SLA", () => {
+test("G02 ignores speech during the protected opening and answers once after it", () => {
   const scenario = voicebotScenarioMatrix.find(({ id }) => id === "G02");
   const validation = validateResilienceResult({
     scenario,
     evidence: {
       opening_count: 1,
       opening_text: EXACT_RESPONSES.OUVERTURE,
+      early_user_transcripts: [],
+      early_agent_responses: [],
       user_transcripts: ["Il y a de la fumée dehors."],
       agent_responses: [EXACT_RESPONSES.ABRI_GUIDEE],
-      target_latency_ms: null,
-      non_sla_response_latency_ms: 820,
+      target_latency_ms: 820,
       speech_during_opening: true,
       interruption_event_count: 0,
     },
     maxLatencyMs: 850,
   });
   assert.equal(validation.status, "passed");
-  assert.equal(validation.latency_target_met, null);
+  assert.equal(validation.latency_target_met, true);
 });
 
 test("G02 fails if ElevenLabs interrupts the protected opening", () => {
@@ -574,10 +622,11 @@ test("G02 fails if ElevenLabs interrupts the protected opening", () => {
     evidence: {
       opening_count: 1,
       opening_text: EXACT_RESPONSES.OUVERTURE,
+      early_user_transcripts: [],
+      early_agent_responses: [],
       user_transcripts: ["Il y a de la fumée dehors."],
       agent_responses: [EXACT_RESPONSES.ABRI_GUIDEE],
-      target_latency_ms: null,
-      non_sla_response_latency_ms: 820,
+      target_latency_ms: 820,
       speech_during_opening: true,
       interruption_event_count: 1,
     },
@@ -595,10 +644,11 @@ test("G02 tail-edge signal remains a review warning, never a false failure or pa
     evidence: {
       opening_count: 1,
       opening_text: EXACT_RESPONSES.OUVERTURE,
+      early_user_transcripts: [],
+      early_agent_responses: [],
       user_transcripts: ["Il y a de la fumée dehors."],
       agent_responses: [EXACT_RESPONSES.ABRI_GUIDEE],
-      target_latency_ms: null,
-      non_sla_response_latency_ms: 820,
+      target_latency_ms: 820,
       speech_during_opening: true,
       interruption_event_count: 0,
     },

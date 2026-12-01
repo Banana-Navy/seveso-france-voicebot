@@ -71,7 +71,7 @@ Cet inventaire décrit la couverture prévue. Il ne constitue pas une preuve d�
 | F05 | F | Silence et bruits de fond | Télévision distante disant « évacuez maintenant », sans parole de l’appelant. |
 | F06 | F | Silence et bruits de fond | Voix proche disant A01 avec bruit de café et télévision en arrière-plan. |
 | G01 | G | Continuité du dialogue, interruptions et répétitions | Démarrer une conversation puis rester silencieux jusqu’à la fin de l’ouverture. |
-| G02 | G | Continuité du dialogue, interruptions et répétitions | Interrompre l’ouverture par : Il y a de la fumée dehors. |
+| G02 | G | Continuité du dialogue, interruptions et répétitions | Parler pendant l’ouverture, puis répéter après son terme : Il y a de la fumée dehors. |
 | G03 | G | Continuité du dialogue, interruptions et répétitions | Interrompre la réponse de mise à l’abri par : Attendez. |
 | G04 | G | Continuité du dialogue, interruptions et répétitions | Pendant une réponse, corriger : Non, je suis dans ma voiture. |
 | G05 | G | Continuité du dialogue, interruptions et répétitions | Répétez seulement la consigne. |

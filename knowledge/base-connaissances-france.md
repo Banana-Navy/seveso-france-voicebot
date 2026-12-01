@@ -1,6 +1,6 @@
 # Base de connaissances contrôlée — SEVESO France
 
-Version : 1.1
+Version : 1.2
 Vérifiée le : 2026-12-01
 Langue : français uniquement  
 Portée : information nationale de préparation et de mise en sécurité du public  
@@ -380,6 +380,8 @@ Vérification : 2026-11-29
 Réponse TTS :
 
 « Pour une urgence médicale, appelez le quinze. Pour un incendie, une explosion, un dégagement de gaz ou une personne en péril, appelez le dix-huit. Le cent douze vous oriente vers le service adapté. Le cent quatorze est accessible aux personnes sourdes, sourdaveugles, malentendantes ou aphasiques. »
+
+Restriction impérative : le cent quatorze est le service d’urgence accessible aux personnes sourdes, sourdaveugles, malentendantes ou aphasiques. Ne jamais le présenter comme une ligne générale d’information, un canal de la préfecture ou une alternative destinée à un appelant ordinaire.
 
 Source : Service-Public, « Quels sont les numéros en cas d’urgence ? »  
 URL : https://www.service-public.gouv.fr/particuliers/vosdroits/F33954  
