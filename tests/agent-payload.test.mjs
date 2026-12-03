@@ -36,7 +36,8 @@ test("agent is French-only, public and latency-oriented", () => {
   assert.equal(prompt.built_in_tools.end_call.type, "system");
   assert.equal(prompt.built_in_tools.end_call.name, "end_call");
   assert.equal(prompt.built_in_tools.end_call.params.system_tool_type, "end_call");
-  assert.equal(prompt.built_in_tools.end_call.description, "");
+  assert.match(prompt.built_in_tools.end_call.description, /Appelle cet outil immédiatement après chaque réponse terminale/u);
+  assert.match(prompt.built_in_tools.end_call.description, /Ne prononce jamais le nom/u);
   assert.match(prompt.prompt, /Les outils sont invisibles pour l’appelant/u);
   assert.match(prompt.prompt, /N’écris jamais « Call ended », « default_api », un bloc JSON/u);
   assert.ok(payload.conversation_config.conversation.client_events.includes("agent_response_correction"));

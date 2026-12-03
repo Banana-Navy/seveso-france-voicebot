@@ -23,6 +23,7 @@ import {
   createVoicebotOpeningGuard,
   VOICEBOT_OPENING_TIMEOUT_MS,
 } from "@/components/voicebot-opening-guard";
+import { isTerminalVoicebotResponse } from "@/components/voicebot-terminal-guard";
 
 type VoicebotModalContextValue = { openVoicebot: () => void };
 
@@ -54,6 +55,9 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
   const receivedReplyRef = useRef(false);
   const openingGuardRef = useRef(createVoicebotOpeningGuard());
   const openingTimeoutRef = useRef<number | null>(null);
+  const terminalCloseTimeoutRef = useRef<number | null>(null);
+  const terminalClosePendingRef = useRef(false);
+  const openingCompleteRef = useRef(false);
   const sessionSequenceRef = useRef(0);
   const { startSession, endSession, sendUserMessage } = useConversationControls();
   const { setMuted } = useConversationInput();
@@ -81,21 +85,38 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     openingTimeoutRef.current = null;
   }, []);
 
-  useEffect(() => () => {
-    clearOpeningTimeout();
+  const clearTerminalCloseTimeout = useCallback(() => {
+    if (terminalCloseTimeoutRef.current === null) return;
+    window.clearTimeout(terminalCloseTimeoutRef.current);
+    terminalCloseTimeoutRef.current = null;
+  }, []);
+
+  const closeAfterTerminalResponse = useCallback(() => {
+    clearTerminalCloseTimeout();
+    terminalClosePendingRef.current = false;
     if (endedRef.current) return;
     endedRef.current = true;
     endSession();
-  }, [clearOpeningTimeout, endSession]);
+  }, [clearTerminalCloseTimeout, endSession]);
+
+  useEffect(() => () => {
+    clearOpeningTimeout();
+    clearTerminalCloseTimeout();
+    if (endedRef.current) return;
+    endedRef.current = true;
+    endSession();
+  }, [clearOpeningTimeout, clearTerminalCloseTimeout, endSession]);
 
   const finish = useCallback(() => {
     clearOpeningTimeout();
+    clearTerminalCloseTimeout();
+    terminalClosePendingRef.current = false;
     if (!endedRef.current) {
       endedRef.current = true;
       endSession();
     }
     onClose();
-  }, [clearOpeningTimeout, endSession, onClose]);
+  }, [clearOpeningTimeout, clearTerminalCloseTimeout, endSession, onClose]);
 
   function start() {
     if (!configured || !consent || connecting || connected || startingRef.current) return;
@@ -105,8 +126,11 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
     setHadConnected(false);
     endedRef.current = false;
     receivedReplyRef.current = false;
+    terminalClosePendingRef.current = false;
+    openingCompleteRef.current = false;
     openingGuardRef.current = createVoicebotOpeningGuard();
     clearOpeningTimeout();
+    clearTerminalCloseTimeout();
     const sessionSequence = ++sessionSequenceRef.current;
     setOpeningComplete(false);
 
@@ -150,11 +174,16 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
         },
         onModeChange: ({ mode }) => {
           if (sessionSequence !== sessionSequenceRef.current || endedRef.current) return;
+          if (mode === "listening" && terminalClosePendingRef.current && openingCompleteRef.current) {
+            closeAfterTerminalResponse();
+            return;
+          }
           const transition = openingGuardRef.current.onMode(mode);
           if (!transition.completedNow) return;
           clearOpeningTimeout();
           try {
             setMuted(false);
+            openingCompleteRef.current = true;
             setOpeningComplete(true);
           } catch (cause) {
             endedRef.current = true;
@@ -163,11 +192,20 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
             setError(sessionErrorMessage(message));
           }
         },
-        onMessage: ({ role }) => {
+        onMessage: ({ role, message }) => {
           if (role === "agent") receivedReplyRef.current = true;
+          if (role !== "agent" || !openingCompleteRef.current || !isTerminalVoicebotResponse(message)) return;
+          terminalClosePendingRef.current = true;
+          clearTerminalCloseTimeout();
+          terminalCloseTimeoutRef.current = window.setTimeout(() => {
+            if (sessionSequence !== sessionSequenceRef.current || endedRef.current) return;
+            closeAfterTerminalResponse();
+          }, 12_000);
         },
         onDisconnect: (details) => {
           clearOpeningTimeout();
+          clearTerminalCloseTimeout();
+          terminalClosePendingRef.current = false;
           startingRef.current = false;
           setStartPending(false);
           if (endedRef.current) return;
@@ -177,6 +215,8 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
         },
         onError: (message) => {
           clearOpeningTimeout();
+          clearTerminalCloseTimeout();
+          terminalClosePendingRef.current = false;
           startingRef.current = false;
           setStartPending(false);
           if (!endedRef.current) {
@@ -197,6 +237,8 @@ function VoicebotDialog({ onClose }: { onClose: () => void }) {
 
   function stop() {
     clearOpeningTimeout();
+    clearTerminalCloseTimeout();
+    terminalClosePendingRef.current = false;
     startingRef.current = false;
     setStartPending(false);
     if (!endedRef.current) {

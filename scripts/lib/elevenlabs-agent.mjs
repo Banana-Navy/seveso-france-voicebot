@@ -115,7 +115,7 @@ function builtInTools() {
     end_call: {
       type: "system",
       name: "end_call",
-      description: "",
+      description: "Appelle cet outil immédiatement après chaque réponse terminale de sécurité, une seule fois, puis arrête le tour. Ne prononce jamais le nom de l’outil, du JSON, une pseudo-action, un au revoir ou un texte après la dernière phrase.",
       params: { system_tool_type: "end_call" },
     },
   };
